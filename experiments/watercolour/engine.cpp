@@ -73,62 +73,72 @@ void step()
             for (int k = 0; k < 3; ++k) cx[k][i] = fl[k][i] * q;
         }
     });
-    auto between = [&](int i, int j, int half, float &f, float &mix) {
-        float wi = water[i], wj = water[j];
-        if (wi + wj <= 0 || (M && water[half] <= 1e-4f)) { f = mix = 0; return; }
-        float dp = (wi - wj) + valley * min(1.f, wi + wj) * (paper[i] - paper[j]);
-        int from = dp > 0 ? i : j, to = dp > 0 ? j : i;
-        float up = water[from], gate = 1;
-        if (water[to] <= 1e-4f) {                              // the border of the water stays where it is on dry paper,
-            float open = damp[to] - .25f - .45f * blot[to];    // but damp paper lets it through, in uneven places
-            gate = open > 0 ? min(1.f, open * 3) : (up > 1.5f + blot[to] ? .3f : 0);
+    // The same few sums for every pixel, without jumps, so the compiler can do several pixels at once.
+    const float *wa = water.data(), *da = damp.data(), *pa = paper.data(), *bl = blot.data();
+    auto flows = [&](int y, int D, int h, float *__restrict f, float *__restrict mix) {
+        const int b = y * W + x0 - S, n = x1 - x0 + S;
+        const float *w1 = wa + b, *w2 = w1 + D, *wm = w1 + h, *d1 = da + b, *d2 = d1 + D, *p1 = pa + b, *p2 = p1 + D, *b1 = bl + b, *b2 = b1 + D;
+        f += b; mix += b;
+        for (int i = 0; i < n; ++i) {
+            float wi = w1[i], wj = w2[i], sum = wi + wj;
+            float dp = wi - wj + valley * min(1.f, sum) * (p1[i] - p2[i]);
+            bool ahead = dp > 0;
+            float up = ahead ? wi : wj, to = ahead ? wj : wi, dt = ahead ? d2[i] : d1[i], bt = ahead ? b2[i] : b1[i];
+            // The border of the water stays where it is on dry paper, but damp paper lets it through, in uneven places.
+            float open = min(1.f, (dt - .25f - .45f * bt) * 3), push = up > 1.5f + bt ? .3f : 0.f;
+            float gate = to > 1e-4f ? 1.f : open > 0 ? open : push;
+            float m = flow * dp * min(up, 1.f) * (.25f + 1.45f * bt) * gate, most = up * .2f;
+            m = min(most, max(-most, m));
+            bool path = h == 0 || wm[i] > 1e-4f;
+            f[i] = path ? m : 0.f; mix[i] = path ? spread * min(wi, wj) * (.3f + 1.4f * b1[i]) : 0.f;
         }
-        float m = flow * dp * min(up, 1.f) * (.35f + 1.3f * blot[to]) * gate;
-        float most = up * .2f; f = m > most ? most : m < -most ? -most : m;
-        mix = spread * min(wi, wj) * (.3f + 1.4f * blot[i]);
     };
-    rows(y0 - S, y1, [&](int a, int b) {
-        for (int y = a; y < b; ++y) for (int i = y * W + x0 - S, e = y * W + x1; i < e; ++i) {
-            between(i, i + S, i + M, fx[i], wx[i]);
-            between(i, i + S * W, i + M * W, fy[i], wy[i]);
+    rows(y0 - S, y1, [&](int a, int b) { for (int y = a; y < b; ++y) { flows(y, S, M, fx.data(), wx.data()); flows(y, S * W, M * W, fy.data(), wy.data()); } });
+    const int V = S * W, n = x1 - x0;
+    static vector<int> first, last; first.assign(H, W); last.assign(H, 0);
+    static F next, wide; next.resize(size_t(W) * H); wide.resize(size_t(W) * H);
+    // Water and dampness first, into new places, because the pigment still needs the old values.
+    rows(y0, y1, [&](int a, int b) {
+        for (int y = a; y < b; ++y) {
+            const int o = y * W + x0; const float *R = &fx[o], *L = R - S, *D = &fy[o], *U = D - V, *w0 = wa + o, *d = da + o;
+            float *__restrict nw = &next[o], *__restrict nv = &wide[o];
+            for (int i = 0; i < n; ++i) {
+                float w = w0[i] + L[i] - R[i] + U[i] - D[i];
+                float never = (d[i - S] < .1f ? 1.f : 0.f) + (d[i + S] < .1f ? 1.f : 0.f) + (d[i - V] < .1f ? 1.f : 0.f) + (d[i + V] < .1f ? 1.f : 0.f);
+                // At the border water evaporates faster, and new water flows there and brings pigment: a dark edge.
+                // The border itself stays wet to the end, because rough paper holds it in place.
+                float away = never > 0 ? (w > .12f ? evaporate + edge * never : evaporate * .5f) : evaporate;
+                w = w > 0 ? w - away : 0.f;
+                nw[i] = w > .004f ? w : 0.f; nv[i] = never;
+            }
+            for (int k = 0; k < 3; ++k) {
+                const float *c = &cx[k][o], *mr = &wx[o], *ml = mr - S, *md = &wy[o], *mu = md - V, *g = pa + o, *t = bl + o;
+                float *__restrict p = &fl[k][o], *__restrict s = &se[k][o];
+                for (int i = 0; i < n; ++i) {
+                    float cr = c[i + S], cl = c[i - S], cd = c[i + V], cu = c[i - V], me = c[i], w = nw[i];
+                    float q = p[i] - R[i] * (R[i] > 0 ? me : cr) + L[i] * (L[i] > 0 ? cl : me) - D[i] * (D[i] > 0 ? me : cd) + U[i] * (U[i] > 0 ? cu : me)
+                            + mr[i] * (cr - me) + ml[i] * (cl - me) + md[i] * (cd - me) + mu[i] * (cu - me);
+                    q = max(q, 0.f);
+                    // Pigment settles a little faster in the valleys of the paper, and sticks where the water ends.
+                    float settle = .0024f + .0014f * (1 - g[i]) + (.012f + .045f * t[i]) * nv[i] / (S + 1), lift = nv[i] > 0 ? 0.f : .010f * min(w, 1.f);
+                    float down = w > 0 ? q * settle - s[i] * lift : q;
+                    p[i] = q - down; s[i] += down;
+                }
+            }
         }
     });
-    const int V = S * W;
-    vector<int> l(threads, W), r(threads, 0), t(threads, H), o(threads, 0);
     rows(y0, y1, [&](int a, int b) {
-        int me = threads < 2 || y1 - y0 < 64 ? 0 : 0;
-        while (me < threads - 1 && !(threads < 2 || y1 - y0 < 64) && a >= y0 + (y1 - y0) * (me + 1) / threads) ++me;
-        for (int y = a; y < b; ++y) for (int x = x0; x < x1; ++x) {
-            int i = y * W + x; float w0 = water[i];
-            float R = fx[i], L = fx[i - S], D = fy[i], U = fy[i - V];
-            float w = w0 + L - R + U - D;
-            if (w <= 0 && w0 <= 0) { damp[i] *= .9985f; continue; }
-int never = (damp[i - S] < .1f) + (damp[i + S] < .1f) + (damp[i - V] < .1f) + (damp[i + V] < .1f);   // paper that was not wetted
-            // At the border water evaporates faster, and new water flows there and brings pigment: a dark edge.
-            // The border itself stays wet to the end, because rough paper holds it in place.
-            w -= never ? (w > .12f ? evaporate + edge * never : evaporate * .5f) : evaporate;
-            damp[i] = min(1.f, max(.4f, damp[i] + .01f));
-            bool gone = w <= .004f;
-            float settle = .0024f + .0018f * (1 - paper[i]), lift = never ? 0 : .010f * min(w, 1.f);
-            if (never) settle += (.012f + .045f * blot[i]) * never / (S + 1);          // pigment sticks where the water ends
-            for (int k = 0; k < 3; ++k) {
-                const F &c = cx[k];
-                float p = fl[k][i] - (R > 0 ? R * c[i] : R * c[i + S]) + (L > 0 ? L * c[i - S] : L * c[i])
-                                   - (D > 0 ? D * c[i] : D * c[i + V]) + (U > 0 ? U * c[i - V] : U * c[i])
-                        + wx[i] * (c[i + S] - c[i]) + wx[i - S] * (c[i - S] - c[i]) + wy[i] * (c[i + V] - c[i]) + wy[i - V] * (c[i - V] - c[i]);
-                if (p < 0) p = 0;
-                float s = se[k][i];
-                if (gone) { s += p; p = 0; }
-                else { float down = p * settle, up = s * lift; p += up - down; s += down - up; }
-                fl[k][i] = p; se[k][i] = s;
-            }
-            water[i] = gone ? 0 : w;
-            if (!gone) { l[me] = min(l[me], x); r[me] = max(r[me], x + 1); t[me] = min(t[me], y); o[me] = max(o[me], y + 1); }
+        for (int y = a; y < b; ++y) {
+            const int o = y * W + x0; float *__restrict w = &water[o], *__restrict d = &damp[o]; const float *nw = &next[o];
+            for (int i = 0; i < n; ++i) { d[i] = nw[i] > 0 || w[i] > 0 ? min(1.f, max(.4f, d[i] + .01f)) : d[i] * .9985f; w[i] = nw[i]; }
+            int l = 0, r = n; while (l < r && w[l] <= 0) ++l; while (r > l && w[r - 1] <= 0) --r;
+            if (l < r) { first[y] = x0 + l; last[y] = x0 + r; }
         }
     });
     cellsDone += double(x1 - x0) * (y1 - y0); ++stepsDone;
-    bx0 = *min_element(l.begin(), l.end()); by0 = *min_element(t.begin(), t.end());
-    bx1 = *max_element(r.begin(), r.end()); by1 = *max_element(o.begin(), o.end());
+    bx0 = W; bx1 = 0; int top = H, end = 0;
+    for (int y = y0; y < y1; ++y) if (last[y] > first[y]) { bx0 = min(bx0, first[y]); bx1 = max(bx1, last[y]); top = min(top, y); end = y + 1; }
+    by0 = top; by1 = end;
 }
 
 struct Pen { float x, y, p; };
@@ -142,7 +152,24 @@ void paint(const Stroke &s)
     if (x0 >= x1 || y0 >= y1) return;
     for (int y = y0; y < y1; ++y) fill(cover.begin() + y * W + x0, cover.begin() + y * W + x1, 0.f);
     size_t n = s.pens.size();
-    for (size_t k = 0; k + 1 < n || k == 0; ++k) {
+    if (s.kind == "fill") {                                                   // a closed shape, painted in one go
+        F &mask = along; vector<float> cut;
+        for (int y = y0; y < y1; ++y) {
+            fill(mask.begin() + y * W + x0, mask.begin() + y * W + x1, 0.f);
+            for (int q = 0; q < 4; ++q) {
+                float Y = y + (q + .5f) / 4; cut.clear();
+                for (size_t k = 0; k < n; ++k) { Pen a = s.pens[k], b = s.pens[(k + 1) % n]; if ((a.y <= Y) != (b.y <= Y)) cut.push_back(a.x + (Y - a.y) / (b.y - a.y) * (b.x - a.x)); }
+                sort(cut.begin(), cut.end());
+                for (size_t k = 0; k + 1 < cut.size(); k += 2)
+                    for (int x = max(x0, int(cut[k])); x < min(x1, int(cut[k + 1]) + 1); ++x) mask[y * W + x] += .25f * clamp01(min(x + 1.f, cut[k + 1]) - max(float(x), cut[k]));
+            }
+        }
+        for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) {         // a hand is never exact
+            int i = y * W + x, X = x + (blot[i] - .5f) * 7, Y = y + (blot[min(W * H - 1, i + 37 * W + 91)] - .5f) * 7;
+            cover[i] = X < x0 || Y < y0 || X >= x1 || Y >= y1 ? 0 : mask[Y * W + X];
+        }
+    }
+    else for (size_t k = 0; k + 1 < n || k == 0; ++k) {
         Pen a = s.pens[k], b = s.pens[min(k + 1, n - 1)];
         float dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy, L = sqrt(L2);
         float ra = s.size / 2 * (.12f + .88f * a.p), rb = s.size / 2 * (.12f + .88f * b.p), m = max(ra, rb) + 3;

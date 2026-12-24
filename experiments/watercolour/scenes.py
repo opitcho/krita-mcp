@@ -8,6 +8,8 @@ class Scene:
     def stroke(self, pts, size, color, strength=1, wet=1, wait=6, kind="stroke", krita=None, close=6):
         """Points are [x, y] or [x, y, pressure]. A smooth line through them, one point every few pixels."""
         self.n += 1; self.items.append(dict(kind=kind, pens=line(pts, close), size=size, color=color, strength=strength, wet=wet, wait=wait, seed=self.n, krita=krita))
+    def fill(self, pts, color, strength=1, wet=1, wait=6):
+        self.n += 1; self.items.append(dict(kind="fill", pens=line(pts + [pts[0]], 8), size=8, color=color, strength=strength, wet=wet, wait=wait, seed=self.n, krita=None))
     def dry(self): self.items.append(dict(kind="dry"))
     def wait(self, n): self.items.append(dict(kind="wait", n=n))
     def write(self, path):
