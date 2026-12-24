@@ -170,7 +170,10 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 | 1.4 a stroke arrives while the user draws | nothing freezes (longest pause 28 ms). It is placed after the button is released, and undo takes back the agent's stroke first, then the user's. Tested with simulated mouse events; still to be tried with a real pen |
 | 1.5 the same 50 strokes, three times | identical pixels |
 | 1.6 a stroke on frame 12 while frame 0 is shown | only frame 12 changes, and undo works |
-| 1.7 300 strokes on 2400 x 1600 | 1.4 to 1.7 seconds. The window is never busy for more than 14 ms at a time, because strokes are handed over in portions |
+| 1.7 300 strokes on 2400 x 1600 | 1.9 seconds with a pencil, 3.2 seconds with thick paint. The window is never busy for more than 14 ms at a time, because strokes are handed over in portions |
+| 1.5 again, with every installed brush (144) | identical pixels. 7 brushes failed at first: Krita renders marks on several threads, which mixed up the random numbers. The hidden copy now uses one thread, and the seed is set again when a stroke begins |
+| 2.10 our hidden copy against Krita's own painting on the real layer | Basic, Wet Paint and Blender: identical pixels. Pencil and Thickpaint: the same apart from random grain. Still open: brushes that read other layers |
+| Long curves with dense and sparse points | no seams: points every 1 or 2 pixels give the same line. Beyond 12 pixels the shape itself gets coarser. Impasto places its marks at random, so another density gives another, equally valid, stroke |
 | Fills, pictures, masks, eraser, undo snapshots, two layers in one step, refused calls | all pass. Repainting only the region around one corrected stroke gives exactly the same pixels as repainting everything |
 
 What was different from the plan: Qt refuses to seed its shared random generator, so the library writes its state directly. A stroke needs Krita's update job before it ends, otherwise nothing is painted. If the size check of 1.1 is not possible from outside, the version check and these tests take its place.

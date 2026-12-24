@@ -65,9 +65,8 @@ void sweep()
 }
 void stop(int id) { if (jobs.contains(id)) stopped << jobs.take(id); }
 
-// Krita takes the random numbers of a stroke, such as the place of the paper grain, from Qt's shared
-// generator when the stroke is created. Qt refuses to seed that generator, so its state is written
-// directly. The user's own strokes stay random, because it gets a fresh state right after.
+// Krita takes random numbers, such as the place of the paper grain, from Qt's shared generator. Qt
+// refuses to seed that generator, so its state is written directly.
 void setSharedRandom(quint32 seed)
 {
     static_assert(std::is_trivially_copyable<std::mt19937>::value, "the state must be plain data");
@@ -75,6 +74,23 @@ void setSharedRandom(quint32 seed)
     const QRandomGenerator fresh(seed);
     memcpy(static_cast<void *>(shared), &fresh, sizeof(QRandomGenerator));
 }
+
+// Krita reads the shared generator twice for a stroke: when the stroke is created, and when it begins
+// on another thread, where tips with random speckles are made. Both start from the seed. Afterwards
+// the generator gets a fresh state, so the user's own strokes stay random.
+class SeededStroke : public FreehandStrokeStrategy
+{
+public:
+    SeededStroke(quint32 seed, KisResourcesSnapshotSP resources)
+        : FreehandStrokeStrategy((setSharedRandom(seed), resources), new KisFreehandStrokeInfo(), kundo2_noi18n("Agent"))
+        , m_seed(seed) { forget(); }
+protected:
+    void initStrokeCallback() override { setSharedRandom(m_seed); FreehandStrokeStrategy::initStrokeCallback(); }
+    void finishStrokeCallback() override { FreehandStrokeStrategy::finishStrokeCallback(); forget(); }
+private:
+    static void forget() { setSharedRandom(QRandomGenerator::system()->generate()); }
+    quint32 m_seed;
+};
 
 KisPaintOpPresetSP presetNamed(const QString &name)
 {
@@ -131,9 +147,7 @@ void paintStroke(Job &job, const QJsonObject &s)
     KisResourcesSnapshotSP resources = new KisResourcesSnapshot(job.hidden, job.copy, &provider, nullptr, {job.copy}, preset);
 
     if (KisSelectionSP mask = maskFor(job, s)) resources->setSelectionOverride(mask);
-    setSharedRandom(quint32(s["seed"].toDouble()));
-    auto *strategy = new FreehandStrokeStrategy(resources, new KisFreehandStrokeInfo(), kundo2_noi18n("agent"));
-    setSharedRandom(QRandomGenerator::system()->generate());
+    auto *strategy = new SeededStroke(quint32(s["seed"].toDouble()), resources);
 
     QVector<KisPaintInformation> pens;
     for (const auto &v : s["pens"].toArray()) {
@@ -259,6 +273,9 @@ void start(Job &job)
     job.seen = real->sequenceNumber();
     job.next = 0;
     job.hidden = new KisImage(nullptr, image->width(), image->height(), image->colorSpace(), "krita-mcp hidden");
+    // Krita renders brush marks on several threads, and animated tips take random numbers while they
+    // are rendered. With one thread the order is fixed, so the same strokes always give the same pixels.
+    job.hidden->setWorkingThreadsLimit(1);
     job.copy = new KisPaintLayer(job.hidden, "copy", OPACITY_OPAQUE_U8, device);
     job.hidden->addNode(job.copy);
     const QString inside = job.json["inside"].toString();
