@@ -49,6 +49,7 @@ async def sheets(server, drawings, family, names):
             else:
                 docs[args["doc"]][1].append((args["layer"], args["brush"], args["strokes"]))
         for doc, (page, parts) in docs.items():
+            doc = doc.replace("cards/", f"cards/{size}px-")               # an existing drawing keeps its size, so each size has its own file
             sheet = doc[:-4].rsplit("-", 1)[1]
             await paint(server, drawings, doc, page, parts)
             edge = unpainted or name.startswith(brush_cards.NO_NEW_PAINT)

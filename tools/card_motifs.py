@@ -103,7 +103,8 @@ BRUSHES = {
     ],
 }
 # Size on the settings sheet; 40 if it is not named here.
-SHEET_SIZE = {"f) Bristles-1 Details": 16, "i) Wet Paint Details": 15, "v) Sketching-3 Leaky": 4}
+SHEET_SIZE = {"f) Bristles-1 Details": 16, "i) Wet Paint Details": 15, "v) Sketching-3 Leaky": 4,
+              "j) WaterC Basic Lines-Dry": 100, "j) WaterC Spread": 100, "j) WaterC Spread-Pattern": 100}
 # Smudge brushes that add paint. Without paint they show how they blend an edge.
 SMEARS = [n for n in BRUSHES["wet-paint"] if "mypaint" not in n] + ["j) Watercolor Fringe"]
 MOTIFS = {}
@@ -271,9 +272,10 @@ def sunset(name, seed=4):
 # ---- misty hills over a lake: one wash over another ----
 
 HILLS = {  # size, pressure, distance between strokes
-    "j) WaterC Basic Lines-Dry": (1, .8, 1), "j) WaterC Basic Lines-Wet": (1, .8, 1), "j) WaterC Basic Lines-Wet-Pattern": (1, .8, 1),
-    "j) WaterC Special Blobs": (2.2, .7, 1.8), "j) WaterC Special Splats": (2.2, .7, 1.8), "j) WaterC Spread": (2.4, .75, 1.6), "j) WaterC Spread WideArea": (1.3, .75, 1.2),
-    "j) WaterC Spread-Pattern": (2.4, .75, 1.6), "j) Watercolor Texture": (1.5, .8, 1.2),
+    "j) WaterC Basic Lines-Dry": (1.8, 1.8, .3), "j) WaterC Basic Lines-Wet": (1.9, .95, .5), "j) WaterC Basic Lines-Wet-Pattern": (1.7, .9, .6),
+    "j) WaterC Basic Round-Fringe 02": (1.3, .85, .85), "j) WaterC Basic Round-Grain": (1.2, .9, .8), "j) WaterC Flat Decay Tilt": (1, .85, .8),
+    "j) WaterC Special Blobs": (2.4, .8, 1.1), "j) WaterC Special Splats": (1.6, .7, 1.8), "j) WaterC Spread": (2.6, 1.6, .4), "j) WaterC Spread WideArea": (1.3, .85, 1.1),
+    "j) WaterC Spread-Pattern": (2.6, 1.7, .35), "j) Watercolor Texture": (1.5, .8, 1.2), "j) Waterpaint Soft Edges": (1.2, .9, .4),
 }
 
 
@@ -281,8 +283,11 @@ HILLS = {  # size, pressure, distance between strokes
 def hills(name, seed=6):
     k, p, gap = HILLS.get(name, (1, .8, 1))
     rng, brush = random.Random(seed), {"name": name, "size": round(120 * k), "color": "#7fa6c0"}
-    if name == "j) WaterC Water-Pattern":
-        return []
+    if name == "j) WaterC Water-Pattern":                                        # it adds no paint, so the hills are painted first
+        under = "j) WaterC Basic Round-Grunge"
+        paint = [{"brush": brush} | x for _, brush, strokes in hills(under) for x in strokes]
+        drops = [{"points": [[x, y, .9], [x + 90, y + 14, .9]]} for x, y in ((130, 70), (330, 120), (560, 60), (690, 150), (90, 330), (300, 380), (520, 330), (680, 400))]
+        return [("hills", {"name": under, "size": 120, "color": "#7fa6c0"}, paint), ("hills", {"name": name, "size": 150, "color": "#7fa6c0"}, drops)]
     sky, layers = [], []
     y = 20
     while y < 210:
@@ -295,7 +300,7 @@ def hills(name, seed=6):
         strokes = []
         for j in range(max(1, round((3 - (n == 2)) / gap))):
             pts = [(x, ridge(x) + size * k * .42 + j * 40 * gap) for x in range(-40, 881, 92)]
-            strokes.append(line(pts, p * (1 - .18 * j), pick(rng, color, 5), size * k, p * (.85 - .18 * j)))
+            strokes.append(line(pts, p * (1 - .18 * j * min(1, gap)), pick(rng, color, 5), size * k, p * (.85 - .18 * j * min(1, gap))))
         parts.append((layer, brush | {"color": color, "size": round(size * k)}, strokes))
     lake = [line([(x, y), (x + 120, y + 5), (x + 250, y - 2)], p * .8, pick(rng, ["#7fa0ae", "#a9bdc2"], 5), 38 * k, p * .4)
             for x, y in ((60, 500), (330, 520), (520, 496), (160, 548), (430, 566))]

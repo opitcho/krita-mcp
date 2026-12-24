@@ -210,8 +210,8 @@ card("l) Adjust Overlay Burn", "Makes light paint lighter or warmer and dark pai
 family("special", "Special", "Ten brushes that do something other than leave a plain stroke. A jellyfish: drawn with each brush, or, for the three distorting brushes, drawn with `b) Basic-5 Size` and then distorted.",
        "The jellyfish with this brush",
        "None of them blends colours. " + NUMBERS)
-card("v) Clone Tool", "Copies paint from another place. `draw` cannot say which place, so there is no example.",
-     "In our pictures it always copied from a short distance to the left and above, at any size. On an empty layer it paints nothing.",
+card("v) Clone Tool", "Copies paint from another place. `draw` cannot choose the place, so there is no example.",
+     "Measured: it always copies from 75 pixels to the left and 113 pixels below the stroke, at any size. On an empty layer it paints nothing.",
      "It places half-transparent copies over the paint, so yellow and blue show as olive. The `copy` entry of `draw` repeats strokes at a chosen place.",
      "nothing through these tools", "the source cannot be chosen")
 MOVES = "It paints nothing: it needs paint in the same layer. "
@@ -251,3 +251,127 @@ card("v) Texture Pointillism", "Round dots of different sizes, thrown around the
      "The size sets how far the dots scatter: at a small size they join into a line, at a large size they lie far apart. Pressure and tilt show no clear effect.",
      "Every dot covers. The dots differ slightly in lightness. " + NO_PICKUP,
      "dots, blossoms, gravel", "large sizes leave most of the paper open")
+
+# ---- watercolour ----
+family("watercolour", "Watercolour", "Eighteen brushes that imitate watercolour. The same misty hills, painted with each of them:",
+       "The same hills, painted with this brush only",
+       "No water is simulated: nothing flows, spreads or dries after the stroke. Colours lie over each other like coloured glass; two of the brushes, Water-Pattern and Watercolor Fringe, also pick up paint from their own layer. "
+       "Several brushes fade in at the start of the stroke, and some get paler at high pressure. " + NUMBERS)
+GLASS = "Yellow over blue is a see-through grey olive. "
+card("j) WaterC Basic Lines-Dry", "Scattered specks of paint on the paper grain.",
+     "The grain stays the same at every size, so small sizes leave nothing: at size 100 there are only a few specks. The example uses size 216 and pressure 1. Tilt does nothing.",
+     "Too thin to change the colour below. " + NO_PICKUP,
+     "very dry traces", "paints almost nothing at small sizes")
+card("j) WaterC Basic Lines-Wet", "A band with a ragged, torn edge, thinner than its size.",
+     "Nothing at pressure 0.2, faint at 0.6, dark at 0.9. In the example, at size 228 and high pressure, it is opaque. Tilt does nothing.",
+     "Covers where it is dark, otherwise the grain lets the colour below through. " + NO_PICKUP,
+     "ragged edges, hills, torn shapes", "weak at small sizes")
+card("j) WaterC Basic Lines-Wet-Pattern", "A dry band with paper grain and frayed edges.",
+     "Nothing at pressure 0.2, clear from 0.5 on; pressure also widens it. Tilt does nothing.",
+     "Yellow over blue is yellow with blue in the grain. Layers fill the grain. " + NO_PICKUP,
+     "washes on rough paper", "about a third as wide as its size at medium pressure")
+card("j) WaterC Basic Round-Fringe 02", "An even, see-through band with a darker rim, like dried paint.",
+     "Nothing at pressure 0.2, light at 0.6, dark at 0.9. The start of the stroke fades in. Tilt does nothing.",
+     GLASS + "Five layers of one colour are still not solid, and every rim stays visible. " + NO_PICKUP,
+     "clear washes with a hard edge", "strokes side by side leave rims")
+card("j) WaterC Basic Round-Grain", "A soft, cloudy wash with a fine grain. It fades in at the start.",
+     "Pressure changes width and darkness. The stroke starts pale and gets darker over its first part. Tilt does nothing.",
+     GLASS + "Two layers are a pale blue, five are strong. " + NO_PICKUP,
+     "skies, soft hills, first washes", "the start of a stroke is always paler")
+card("j) WaterC Basic Round-Grunge", "A strong band full of small light spots, as if salt had been scattered.",
+     "Pale at pressure 0.2, strong at 0.5; at 0.9 it is wider and has more spots. The start fades in. Tilt does nothing.",
+     "Yellow over blue stays yellow with blue spots. Two layers close most of the spots. " + NO_PICKUP,
+     "textured washes, foliage, stone", "too strong for pale washes at full opacity")
+card("j) WaterC Flat Big-Grain Tilt", "A flat, grainy band with straight edges.",
+     "Strongest near pressure 0.5; at 0.9 it is wider but much paler. Sideways strokes are broad, strokes up and down are thin. A tilt in x changes nothing.",
+     "Yellow over blue stays yellow, with a little blue in the grain. " + NO_PICKUP,
+     "flat washes on rough paper", "more pressure makes it paler, not darker")
+card("j) WaterC Flat Decay Tilt", "A pale, flat, cloudy band with clean edges.",
+     "Pale at every pressure and palest at 0.9, where it is also widest. Sideways strokes are broad, strokes up and down are thin. A tilt in x changes nothing.",
+     GLASS + "Five layers of one colour are still pale. " + NO_PICKUP,
+     "thin glazes, mist", "cannot get dark")
+card("j) WaterC Special Blobs", "A soft core with fine drops around it.",
+     "At size 40 it is only a thin line; the drops need a large size, as in the example at 288. Tilt does nothing.",
+     "Yellow over blue leaves yellow specks and a faint olive line. " + NO_PICKUP,
+     "spray, foliage, soft texture", "edges cannot be controlled")
+card("j) WaterC Special Splats", "Many separate drops of different sizes, spread around the stroke.",
+     "Nothing at pressure 0.2; more and wider drops with more pressure. Tilt does nothing.",
+     "Every drop covers a little; between them the colour below stays clean. " + NO_PICKUP,
+     "splashes, snow, gravel", "does not fill areas")
+card("j) WaterC Spread", "A very pale, cloudy wash.",
+     "Pale at every pressure. The example uses a size of 312, full pressure and strokes that overlap by more than half. Tilt does nothing.",
+     "Hardly changes the colour below. Five layers of one colour are still pale. " + NO_PICKUP,
+     "mist, first tint of the paper", "needs many layers")
+card("j) WaterC Spread WideArea", "Soft, cloudy patches with uneven edges, like a wet wash.",
+     "Strongest near pressure 0.5; at 0.9 it spreads wider and is almost gone. Strokes side by side melt into a cloudy area. Tilt does nothing.",
+     GLASS + "Two layers are a pale blue, five are strong. " + NO_PICKUP,
+     "large washes, clouds, mist", "no clear edges")
+card("j) WaterC Spread-Pattern", "A very pale wash with paper grain.",
+     "Pale at every pressure. The example uses a size of 312, full pressure and strokes that overlap by more than half. Tilt does nothing.",
+     "Hardly changes the colour below. Five layers of one colour are still pale. " + NO_PICKUP,
+     "a faint grainy tint", "needs many layers")
+card("j) WaterC Water-Pattern", "Adds no paint: it loosens and blurs the paint that is there, with a rough grain. In the example it goes over hills painted with `j) WaterC Basic Round-Grunge`.",
+     "Hardly visible at size 40; large sizes and high pressure show it. Tilt does nothing.",
+     "It smudges the edge between yellow and blue into a narrow, grainy olive zone. It needs paint in the same layer.",
+     "softening edges after painting", "paints nothing on an empty layer")
+card("j) Watercolor Fringe", "A strong band with spiky, leaf-like edges.",
+     "Pale at pressure 0.2, solid at 0.9. The spikes point in all directions. Tilt does nothing.",
+     "Yellow over blue stays mostly yellow and takes on a little blue. " + FREE + "it mixes two colours into a solid olive area.",
+     "conifers, bushes, feathers", "opaque, unlike watercolour")
+card("j) Watercolor Texture", "Separate see-through blots with darker rims.",
+     "Pressure changes size and darkness of the blots. Small sizes look like a string of beads. Tilt does nothing.",
+     GLASS + "Where blots overlap they get darker. " + NO_PICKUP,
+     "clouds, foliage, wet texture", "no smooth areas")
+card("j) Waterpaint Hard Edges", "A see-through band with an uneven, darker rim.",
+     "Pressure changes width and darkness. Strokes side by side look knitted. Tilt does nothing.",
+     GLASS + "Two layers of one colour are cloudy, five are solid. " + NO_PICKUP,
+     "washes with a dried edge, clear shapes", "overlaps show as darker lines")
+card("j) Waterpaint Soft Edges", "Only the rim of a stroke: two soft lines with an empty middle.",
+     "Pressure sets how far apart the lines are and how dark. With larger sizes the lines bleed inwards. Tilt does nothing.",
+     "The middle stays open, so blue stays blue between two yellow lines. Five layers of one colour do not fill it. " + NO_PICKUP,
+     "outlines of drops and petals", "does not fill")
+
+# ---- stamps ----
+family("stamps", "Stamps", "Thirteen brushes that repeat a motif. Each picture has two rows, small and pale behind, large and dark in front:",
+       "Two rows, painted with this brush only",
+       "A stroke repeats the motif along the line; a single point in `points` leaves one motif. The motifs do not turn with the stroke; only Leaves are turned, at random. "
+       "Below a size of about 100 pixels most of them look like a rough line, as on the settings sheets. Tilt does nothing, and none of them picks up paint. " + NUMBERS)
+card("z) Stamp Bokeh", "See-through discs with a brighter rim, in different sizes.",
+     "Pressure changes size, strength and scatter; at 0.2 nothing is visible.",
+     "Very see-through: yellow over blue is hardly visible. " + NO_PICKUP, "blurred lights, bubbles", "place and size of each disc are random")
+card("z) Stamp Floor", "Rough, flat strokes and specks, like soil or bark.",
+     "Pressure changes size and strength. Strokes side by side make an even rough area.",
+     "Covers partly, with many gaps. " + NO_PICKUP, "ground, rock, rough texture", "looks the same everywhere")
+card("z) Stamp Grass", "Tufts of long, curved blades.",
+     "Pressure changes size and strength.",
+     "Thin blades that cover little. " + NO_PICKUP, "meadows, edges of paths", "a few tufts repeat")
+card("z) Stamp Grass Patch", "Low, soft mounds of grass that fade out below.",
+     "Pressure changes size and strength. Small sizes look like dashes.",
+     "Half transparent. " + NO_PICKUP, "distant meadows, tops of hills", "soft, without single blades")
+card("z) Stamp Hearts", "Hearts of many kinds, in changing hues.",
+     "The size sets how far they scatter. Pressure changes the strength.",
+     "Covers. The colour varies strongly: yellow ranges to green, blue to violet, red to orange. " + NO_PICKUP, "decoration", "the colour is not exact")
+card("z) Stamp Herbals", "Thin stems, some of them curled, that grow out of a strip of ground.",
+     "Pressure changes size and strength.",
+     "Fine and half transparent. " + NO_PICKUP, "undergrowth, ferns", "the strip of ground is always there")
+card("z) Stamp Leaves", "Solid twigs with leaves, turned at random.",
+     "Pressure changes only the strength. The size of each twig varies a little.",
+     "Nearly opaque: yellow over blue stays yellow, slightly dulled. " + NO_PICKUP, "foliage, hedges, garlands", "a dense stroke closes into one shape")
+card("z) Stamp Mountains Distant", "Mountains with snow and shaded slopes, fading out below.",
+     "Pressure changes size and strength.",
+     "Half transparent, so a background shows through. " + NO_PICKUP, "distant mountains", "a dense stroke overlaps the mountains")
+card("z) Stamp Shoujo Bubbles", "Thin rings made of tiny dots.",
+     "The size sets how far they scatter. Strength varies at random; pressure shows no clear effect.",
+     "Hardly visible over colour. " + NO_PICKUP, "sparkling bubbles in light pictures", "very faint")
+card("z) Stamp Sparkles", "Stars with four long and four short rays.",
+     "Pressure changes the size. Between the stars there is about one star of space.",
+     "Opaque in the middle. " + NO_PICKUP, "stars, glints", "all stars point the same way")
+card("z) Stamp Stylised Tree", "A tree crown made of separate dots, open at the bottom.",
+     "Pressure changes size and strength. In a stroke the crowns merge into a hedge.",
+     "Covers partly; blue shows between the dots of the lower edge. " + NO_PICKUP, "simple trees, bushes", "no trunk; looks like loose dots at large sizes")
+card("z) Stamp Vegetal", "One soft, leafy shape in a few flat strokes.",
+     "Pressure changes only the strength. In a stroke the shapes merge into a wavy band.",
+     "At pressure 0.6 half transparent: yellow over blue is olive. " + NO_PICKUP, "simple plants, water weed", "very plain when small")
+card("z) Stamp Water", "Short, level strokes, like light on water.",
+     "Pressure changes size and strength.",
+     "Half transparent, with gaps. " + NO_PICKUP, "water surfaces, reflections", "only level strokes")
