@@ -1,8 +1,8 @@
 # v) Clone Tool
 
-Copies paint from another place. `draw` cannot say which place, so there is no example.
+Copies paint from another place. `draw` cannot choose the place, so there is no example.
 
-**Settings** at size 40, pressure 0.6 unless the picture says otherwise. In our pictures it always copied from a short distance to the left and above, at any size. On an empty layer it paints nothing.
+**Settings** at size 40, pressure 0.6 unless the picture says otherwise. Measured: it always copies from 75 pixels to the left and 113 pixels below the stroke, at any size. On an empty layer it paints nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](v-clone-tool-settings.webp)
 

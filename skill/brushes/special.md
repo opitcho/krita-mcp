@@ -6,7 +6,7 @@ Ten brushes that do something other than leave a plain stroke. A jellyfish: draw
 
 | Brush | What it leaves | Works for | Limits |
 |---|---|---|---|
-| [v) Clone Tool](special/v-clone-tool.md) | Copies paint from another place. `draw` cannot say which place, so there is no example. | nothing through these tools | the source cannot be chosen |
+| [v) Clone Tool](special/v-clone-tool.md) | Copies paint from another place. `draw` cannot choose the place, so there is no example. | nothing through these tools | the source cannot be chosen |
 | [v) Distort Grow](special/v-distort-grow.md) | Pushes the paint outwards from the stroke, like a magnifying glass. | making a part of a drawing larger | one stroke is hardly visible |
 | [v) Distort Move](special/v-distort-move.md) | Pushes the paint along with the stroke. | bending lines, small corrections of a shape | moves everything within its size |
 | [v) Distort Shrink](special/v-distort-shrink.md) | Pulls the paint towards the stroke. | making a part of a drawing smaller | one stroke is hardly visible |
