@@ -193,7 +193,9 @@ QString choiceIn(const QString &name, const QJsonValue &v, const QStringList &ch
 }
 
 // Returns a curve in Krita's form. Krita itself does not check, and a curve that goes back breaks its arithmetic.
-QString curveIn(const QString &name, const QString &text)
+// Between points Krita draws a smooth curve, which can swing far past them: "0,1; 0.1,0.4; 1,0.4" would touch 0.
+// With "straight", every point becomes a corner, so the curve goes straight from point to point.
+QString curveIn(const QString &name, const QString &text, bool straight = false)
 {
     const QString wrong = name + " must be a curve such as \"0,0.3; 1,1\": at least two pairs of numbers from 0 to 1, the first number of each pair rising";
     QString out;
@@ -207,7 +209,7 @@ QString curveIn(const QString &name, const QString &text)
         const double x = p.value(0).trimmed().toDouble(&okX), y = p.value(1).trimmed().toDouble(&okY);
         const bool corner = p.size() == 3 && p[2].trimmed() == "is_corner";
         check((p.size() == 2 || corner) && okX && okY && x > last && x <= 1 && y >= 0 && y <= 1, wrong);
-        out += QString("%1,%2%3;").arg(x).arg(y).arg(corner ? ",is_corner" : "");
+        out += QString("%1,%2%3;").arg(x).arg(y).arg(corner || straight ? ",is_corner" : "");
         last = x;
         ++count;
     }
@@ -639,7 +641,7 @@ Wanted sortSettings(const QJsonObject &settings, const KisPaintOpPresetSP &base,
         const QString setting = name.left(by), follows = name.mid(by + 4);
         const bool curved = std::any_of(CURVE_SETTINGS.begin(), CURVE_SETTINGS.end(), [&](const CurveSetting &c) { return c.plain == setting; });
         if (PLAIN.contains(name)) { w.plain[name] = it.value(); continue; }
-        if (by > 0 && curved) { w.curves << Wanted::Curve{name, setting, follows, curveIn(name, it.value().toString())}; continue; }
+        if (by > 0 && curved) { w.curves << Wanted::Curve{name, setting, follows, curveIn(name, it.value().toString(), true)}; continue; }
         check(name != "paintop", "the engine comes from the base brush and cannot be changed");
         const QVariant old = base->settings()->getProperties().value(name);
         if (old.isValid() || settingsOf(engine).contains(name)) { w.krita[name] = it.value(); continue; }
@@ -765,8 +767,8 @@ QJsonObject makeBrush(const QJsonObject &in)
     const QJsonObject before = describe(base), after = describe(made);
     QJsonObject changed;
     for (const QString &key : before.keys() + after.keys())
-        // Krita also writes settings the old brush file did not have. They are only news if they were asked for.
-        if (before[key] != after[key] && !key.endsWith("brush_definition") && (before.contains(key) || key[0].isLower() || wanted.krita.contains(key)))
+        // Krita adds and drops settings of its own when it saves. They are only news if they were asked for.
+        if (before[key] != after[key] && !key.endsWith("brush_definition") && ((before.contains(key) && after.contains(key)) || PLAIN.contains(key.section("_by_", 0, 0)) || key == "tip" || key == "texture" || wanted.krita.contains(key)))
             changed[key] = QJsonArray{before.contains(key) ? before[key] : QJsonValue(), after.contains(key) ? after[key] : QJsonValue()};
     for (const QString &key : in["settings"].toObject().keys()) {
         if (change.noEffect.contains(key)) continue;
