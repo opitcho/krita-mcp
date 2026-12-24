@@ -51,7 +51,7 @@ R1, R3 to R6 and R8 are public domain. R7 is CC BY, so we credit the artist. Pic
 | B3 | Draw around a Codex image so that both look like one picture | mixing images and strokes |
 | B4 | Two agents draw two halves of one picture | whether the halves match |
 | B5 | Continue a drawing that another agent left half done | names and stored strokes |
-| B6 | You draw a rough sketch, the agent finishes it | working with a person |
+| B6 | You and the agent take turns on one drawing, with the button | working with a person |
 
 ## How a result is judged
 
@@ -81,8 +81,8 @@ The measured numbers help to find problems. Oscar's two scores decide.
 | Step 3 | A1 to A7, R1 to R7, B1, B2 | five of seven in each set score 3 or more for "made by hand" |
 | Step 3 | A1, A4 and A5 twice: installed brushes only, and brushes the agent makes | shows whether making brushes gives better pictures; no pass mark |
 | Step 4 | the two weakest again, with the brush cards | both improve |
-| Step 5 | B4, B5 | no visible break between the halves |
+| Step 5 | B4, B5, B6 | no visible break between the halves; you say whether taking turns feels natural |
 | Step 6 | A8, R8 | the movement scores 3 or more |
-| Step 7 | the four hidden pictures, B3, B6 | on average no more than half a point below the practice pictures |
+| Step 7 | the four hidden pictures, B3 | on average no more than half a point below the practice pictures |
 
 A big gap in step 7 means that we tuned to the practice pictures.

@@ -47,7 +47,7 @@ krita-methods.md         The tools can't do this.  what the `krita` tool can cal
 
 The last page exists because `krita` accepts only listed methods, so the agent needs the list. It is generated from Krita's own API file.
 
-**A card for every brush.** Each card has one or two sentences (what it looks like, what it suits, what to avoid) and three pictures, all painted with our tools. The previews that come with Krita are not used. The first picture shows the brush in use: a small subject that suits it, such as a pear for thick paint, fur for a dry brush or a wet street for a wash, with the calls that painted it. The second shows the same brush under different settings, always in the same layout: light, medium and firm pressure, three sizes, low and full opacity, tilt, and a filled patch. The third shows how the brush mixes, always with the same two colors: painted over another color, painted over itself two and five times, dragged from one color into another, used without new paint to blend an edge, and painted over thick paint. The text says what happens: whether it covers, tints, builds up, smears or picks up color, and whether it mixes only with its own layer. An agent paints the example. A script paints the other two through `draw`. Another agent looks at all three and writes the text.
+**A card for every brush.** Each card has one or two sentences (what it looks like, what it suits, what to avoid) and three pictures, all painted with our tools. The previews that come with Krita are not used. The first picture shows the brush in use: a small subject that suits it, such as a pear for thick paint, fur for a dry brush or a wet street for a wash, with the calls that painted it. The second shows the same brush under different settings, always in the same layout: light, medium and firm pressure, three sizes, low and full opacity, tilt, and a filled patch. The third shows how the brush mixes, always with the same yellow and blue, because real paint gives green and most digital brushes give grey: painted over another color, painted over itself two and five times, dragged from one color into another, used without new paint to blend an edge, and painted over thick paint. The text says what happens: whether it covers, tints, builds up, smears or picks up color, and whether it mixes only with its own layer. An agent paints the example. A script paints the other two through `draw`. Another agent looks at all three and writes the text.
 
 ```
 c) Pencil-3 Large 4B      pencil, paper texture on
@@ -178,7 +178,7 @@ Paints strokes in order. A point is `[x, y, pressure, tilt_x, tilt_y, millisecon
 - **An image among the strokes:** `{"image": "images/leaf.png", "at": [900, 420], "width": 300}` puts a picture in the section, with its centre at `at`. It has a number like any stroke, so it can be copied, replaced or removed, and the agent can paint over it, smudge it or erase parts of it. "Working with images" below lists everything that can be done to it.
 - **Corners:** the line curves smoothly through its points. Give the same point twice to make a sharp corner, or set `"straight": true` for straight lines.
 - **Staying inside a shape:** `inside` takes a list of points, the name of another layer, or a black and white image, where dark means paint. Paint outside it is dropped. The shape is given to Krita as a selection, so smudging and erasing work inside it too.
-- **Smearing paint:** smudge brushes normally pick up paint only from their own layer. Put the strokes you want to blend on the same layer.
+- **Smearing paint:** smudge brushes normally pick up paint only from their own layer. Krita's overlay setting (`"mix_with": "all"` in a brush) lets them pick up paint from every visible layer, so `sky` can blend into `hill` while each keeps its layer. It does not work with thick paint. Step 3 tests it.
 
 ```python
 edit(doc, what, group=None, move=None, scale=None, turn=None, mirror=None, corners=None,
@@ -208,10 +208,10 @@ Takes back the last calls that changed the pixels of this layer. It restores the
 ### See
 
 ```python
-view(doc, area=None, layers=None, frames=None, grid=None, beside=None, colors=None)
+view(doc, area=None, layers=None, frames=None, grid=None, beside=None, colors=None, changes=False, wait=False)
 view(doc="study.kra", layers=["left", "reference"], grid=50)
 ```
-Returns a picture. `area` zooms in on `[x, y, width, height]`. `layers` shows only those layers or folders. `frames` takes a list such as `[0, 12, 18]` and returns those frames side by side. `grid` adds numbered lines at that spacing. `beside` puts a reference picture next to the drawing at the same scale. `colors` takes a list of points and returns the exact colour at each one. It also returns the area shown and the scale. The numbered lines are drawn after the picture is scaled, so they stay readable.
+Returns a picture. `area` zooms in on `[x, y, width, height]`. `layers` shows only those layers or folders. `frames` takes a list such as `[0, 12, 18]` and returns those frames side by side. `grid` adds numbered lines at that spacing. `beside` puts a reference picture next to the drawing at the same scale. `colors` takes a list of points and returns the exact colour at each one. It also returns the area shown and the scale. The numbered lines are drawn after the picture is scaled, so they stay readable. `changes` shows what you drew since the agent last looked, before and after. `wait` answers when you press **Send to agent**.
 
 ### Brushes
 
@@ -345,6 +345,8 @@ make_brush(name="loaded oil", base="i)_Wet_Paint",
 
 A brush uses one of Krita's engines, and not every engine has every setting. Bristles and relief, for example, belong to different engines. `make_brush` says which settings have no effect. The relief is painted light and dark, not real height, so the light always falls the way it does in the tip picture.
 
+**Colors that mix like paint.** Krita's normal brushes mix colors as light, so yellow and blue tend towards grey. The MyPaint engine inside Krita has a pigment mode that mixes them like paint. Step 3 tests whether Krita uses it. If not, the agent chooses mixed colors itself, as a painter does on a palette.
+
 We add no automatic hand wobble. In the pencil prototype, many light strokes placed on purpose looked better than one line with random wobble. `make-a-brush.md` shows this as an example.
 
 ## Several agents at once
@@ -362,6 +364,33 @@ A parent draws one file with two subagents:
 **The server does not check who draws where.** It cannot tell subagents apart, because they share one connection. Agents are trusted to keep to the layers they were given, and the skill says so. If one draws on the wrong layer, `undo` on that layer takes it back. Actions on the whole file, such as resizing it, are left to the parent.
 
 Agents on different files work the same way.
+
+## You and the agent draw together
+
+You draw as usual. Nothing is sent while you draw. When you want the agent to continue, you press **Send to agent** in a small panel in Krita, or its shortcut.
+
+```
+┌ Agent ──────────────────────────┐
+│ ● Claude Code · watching        │   watching · painting left/shade · not connected
+│ [ make the shadow softer      ] │   an optional note
+│ [ Send to agent ]   [ Pause ]   │
+└─────────────────────────────────┘
+```
+
+1. You draw a few strokes, on any layer, and press the button. The note is optional.
+2. The plugin compares the drawing with what the agent last saw. It sends the note, the names of the changed layers, the changed area, and a small picture of that area before and after.
+3. The agent wakes up, looks, and continues. Its strokes appear in your window as they are placed. The panel shows which section it is working on.
+4. **Pause** stops the agent from placing anything until you press it again. What it is painting waits.
+
+**How the message reaches the agent.** MCP alone cannot wake an agent that has finished its turn, so this depends on the program:
+
+- **Claude Code** has channels: an MCP server can push a message into a running session. They are a research preview, and a server that is not on Anthropic's list needs a special start option. Our server supports them.
+- **If channels are not available,** the agent leaves a small waiting command running in the background. It ends when you press the button, and that wakes Claude Code. This needs no special option.
+- **Codex** and other programs: we found no way to wake them. The agent calls `view(doc, wait=True)`, which answers when you press the button. A call can only wait as long as the program allows, so the agent repeats it. If the agent has stopped, the message is kept, and the agent gets it with its next call.
+
+**Your strokes stay yours.** They are pixels on your layer, not stored strokes, so the agent can paint over or around them but does not repaint them. If you draw on an agent's section, the agent is told, and it adds to it instead of replacing single strokes. `view(changes=True)` shows what you changed since the agent last looked, at any time.
+
+If several agents work on the drawing, the message goes to the one that worked on it last. You can choose another in the panel.
 
 ## How animation works inside
 
@@ -392,7 +421,7 @@ Only frames where something changes are painted. Each frame is a separate reques
 
 These are possible later without changing the tools, because sections are stored apart from layers and strokes are stored in a neutral form:
 
-- **Blending between sections:** two sections share a layer, or a smudge brush picks up paint from the layers below.
+- **Blending thick paint between sections:** two sections share a layer. Other brushes may already blend across layers with the overlay setting.
 - **Real watercolour:** another program that simulates water paints the wash, and the result comes back as a layer. Krita only imitates it.
 - **Pushing a drawing around, like Krita's liquify tool:** move the stored points and paint them again, so the strokes stay editable.
 - **Moving the light over thick paint:** the core stores real height beside the color, and lights it again.

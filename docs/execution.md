@@ -42,6 +42,7 @@ krita-mcp/
       jobs.py              the request list and the timer
       drawing.py           draw, edit, strokes, undo
       store.py             sections and strokes inside the .kra
+      panel.py             the "Send to agent" panel, and what changed since the last look
       krita_calls.py       the allowed list of Krita functions
       loader.py            checks versions, loads the C++ library
     lib/                   paint.cpp, snapshot.cpp, frame.cpp, brush.cpp, CMakeLists.txt
@@ -115,15 +116,17 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - 2.8 `edit`, images, groups and SVG files
 - 2.9 `krita` and its allowed list
 - 2.10 Compare the hidden copy with the real layer for smudge brushes, masks and brushes that read other layers
+- 2.11 The panel in Krita, `view(changes=True)`, and waking the agent: with channels, with a waiting command, and with `view(wait=True)`. *Done when* you draw three strokes, press the button, and the agent continues from them.
 - *You see:* the demo of step 2 in `plan.md`.
 
 **Step 3. Make brushes and test the art early** (needs 2, uses `evaluation.md`)
 - 3.1 `core_brush` with one tip, several tips, a texture, relief, and settings that follow pressure, distance, speed or direction. *Done when* five very different brushes are copied and changed correctly: a pencil, a thick-paint brush, a bristle brush, a watercolour brush and a stamp.
 - 3.2 `brushes` and `make_brush`. *Done when* a brush made from three Codex pictures shows no repeating pattern in a long stroke, and a loaded oil brush leaves ridges and runs out of paint.
-- 3.3 Codex makes the eight pictures from `evaluation-prompts.md`, and each is checked. A separate agent writes the prompts for the four hidden ones.
-- 3.4 Fresh agents reproduce the synthetic set (A1 to A7) and the real set (R1 to R7), and do tasks B1 and B2.
-- 3.5 A1, A4 and A5 twice: once with the installed brushes only, once with brushes the agent makes itself.
-- 3.6 At most three rounds of fixes. Each fix must help more than one picture, and everything is run again.
+- 3.3 Two mixing tests: does the overlay setting blend two sections on separate layers, and does the pigment mode turn yellow and blue into green?
+- 3.4 Codex makes the eight pictures from `evaluation-prompts.md`, and each is checked. A separate agent writes the prompts for the four hidden ones.
+- 3.5 Fresh agents reproduce the synthetic set (A1 to A7) and the real set (R1 to R7), and do tasks B1 and B2.
+- 3.6 A1, A4 and A5 twice: once with the installed brushes only, once with brushes the agent makes itself.
+- 3.7 At most three rounds of fixes. Each fix must help more than one picture, and everything is run again.
 - **Gate 2:** Oscar scores the results. Five of seven in each set get 3 or more for "made by hand".
 
 **Step 4. Brush cards** (needs gate 2)
@@ -135,7 +138,7 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - 5.1 Two agents in one drawing, a third in another
 - 5.2 Claude Code and Codex in the same drawing
 - 5.3 A subagent is stopped halfway and the parent continues
-- 5.4 Evaluation tasks B4 and B5
+- 5.4 Evaluation tasks B4, B5 and B6. B6 is you and the agent taking turns with the button.
 - 5.5 One hour of mixed calls without a crash, a lost stroke or growing memory
 - **Gate 3:** swap the old server for the new one in your own Krita.
 
@@ -148,7 +151,7 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 **Step 7. Skill and final check** (needs 3 to 6)
 - 7.1 The skill pages, from notes taken since step 3
 - 7.2 `install.sh`, tried on a clean test Krita
-- 7.3 The four hidden pictures and tasks B3 and B6, by a fresh agent
+- 7.3 The four hidden pictures and task B3, by a fresh agent
 - 7.4 Your own target picture and clip
 
 ## What is needed from Oscar
@@ -157,7 +160,7 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - At 1.4: a minute of drawing while an agent paints.
 - At gate 2 and 6.4: judging the pictures and clips.
 - Before gate 3: closing and opening your Krita once.
-- At 7.3: a rough sketch for task B6. At 7.4: one target picture and one target clip.
+- At 5.4: drawing together with an agent for task B6. At 7.4: one target picture and one target clip.
 
 ## When to stop and ask
 
