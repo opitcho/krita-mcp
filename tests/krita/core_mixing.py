@@ -36,3 +36,8 @@ for mode, opaque in ((0.0, .5), (1.0, .5), (0.0, .2)):          # the last one s
     paint(d, l, [line("b) Basic-5 Size", "#f0d010", 50, 550, size=160)])
     q = paint(d, l, [line(name["name"], "#1040c0", 100, 500, size=60)]); d.waitForDone()
     print(f"paint_mode {mode}, opaque {opaque}: along the blue stroke:", [mean(l, x, 145, 8)[:3] for x in (110, 150, 200, 300, 450)])
+r = []
+for k in range(4):
+    d, l = newdoc(W, H); low = d.nodeByName("bg"); paint(d, low, [line("b) Basic-5 Size", "#d02020", 100, 250, size=120)]); d.waitForDone()
+    paint(d, l, [line("mix all@1", "#2040d0", 150, 500), line("mix all@1", "#2040d0", 500, 120, y=190, seed=2)]); d.waitForDone(); r.append(hash(bytes(l.pixelData(0, 0, W, H))))
+print("picking up other layers repeats exactly:", len(set(r)) == 1)

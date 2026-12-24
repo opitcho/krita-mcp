@@ -172,11 +172,13 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 | 1.6 a stroke on frame 12 while frame 0 is shown | only frame 12 changes, and undo works |
 | 1.7 300 strokes on 2400 x 1600 | 1.9 seconds with a pencil, 3.2 seconds with thick paint. The window is never busy for more than 14 ms at a time, because strokes are handed over in portions |
 | 1.5 again, with every installed brush (144) | identical pixels. 7 brushes failed at first: Krita renders marks on several threads, which mixed up the random numbers. The hidden copy now uses one thread, and the seed is set again when a stroke begins |
-| 2.10 our hidden copy against Krita's own painting on the real layer | Basic, Wet Paint and Blender: identical pixels. Pencil and Thickpaint: the same apart from random grain. Still open: brushes that read other layers |
+| 2.10 our hidden copy against Krita's own painting on the real layer | Basic, Wet Paint and Blender: identical pixels. Pencil and Thickpaint: the same apart from random grain. Brushes that pick up colour from the layers below: the same as Krita. Layers above are left out on purpose |
 | Long curves with dense and sparse points | no seams: points every 1 or 2 pixels give the same line. Beyond 12 pixels the shape itself gets coarser. Impasto places its marks at random, so another density gives another, equally valid, stroke |
 | Fills, pictures, masks, eraser, undo snapshots, two layers in one step, refused calls | all pass. Repainting only the region around one corrected stroke gives exactly the same pixels as repainting everything |
 
 What was different from the plan: Qt refuses to seed its shared random generator, so the library writes its state directly. A stroke needs Krita's update job before it ends, otherwise nothing is painted. If the size check of 1.1 is not possible from outside, the version check and these tests take its place.
+
+**Step 3.1, making brushes:** five very different brushes are copied and changed, and the originals stay intact. New versions repeat their pixels after a restart. The thick oil brush made from three height maps shows ridges, leaves a black margin untouched and runs out of paint. Still weak: small strokes look a little like corduroy, and strokes cover each other instead of mixing wet. MyPaint's pigment mode did not turn yellow and blue into green in our test, so agents must choose mixed colours themselves. A single dot with a smudge brush paints nothing.
 
 Two things to know. Krita drops Ctrl+Z if it is pressed while the picture is still being refreshed; that is also true for the user's own strokes. And one early run of the item test passed 17 of 18 checks; which one failed was not recorded, and the 20 runs with recorded results after it all passed.
 

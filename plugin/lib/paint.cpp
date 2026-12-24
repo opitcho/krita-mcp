@@ -254,6 +254,35 @@ KisSelectionSP readMask(const QString &path, KisImageSP image)
     return selection;
 }
 
+// Some smudge brushes also pick up the colours of other layers.
+bool readsOtherLayers(const Job &job)
+{
+    for (const auto &item : job.json["items"].toArray()) {
+        const QJsonObject o = item.toObject();
+        if (o["kind"].toString() == "stroke" && presetNamed(o["preset"].toString())->settings()->getBool("MergedPaint")) return true;
+    }
+    return false;
+}
+
+// Everything visible under a layer, as one picture. Layers above it are left out, so a brush
+// cannot smear lines that lie on top of the paint.
+KisPaintDeviceSP everythingBelow(KisImageSP image, KisNodeSP node)
+{
+    QList<KisNodeSP> path;
+    for (KisNodeSP n = node; n && n->parent(); n = n->parent()) path.prepend(n);
+    KisPaintDeviceSP below = new KisPaintDevice(image->colorSpace());
+    KisPainter painter(below);
+    for (KisNodeSP step : path)
+        for (KisNodeSP n = step->parent()->firstChild(); n && n != step; n = n->nextSibling()) {
+            KisPaintDeviceSP pixels = n->projection();
+            if (!n->visible() || !pixels || !n->inherits("KisLayer")) continue;
+            painter.setOpacityU8(n->opacity());
+            painter.setCompositeOpId(n->compositeOpId());
+            painter.bitBlt(image->bounds().topLeft(), pixels, image->bounds());
+        }
+    return below;
+}
+
 void start(Job &job)
 {
     KisImageSP image = imageOf(job.doc);
@@ -276,7 +305,10 @@ void start(Job &job)
     // are rendered. With one thread the order is fixed, so the same strokes always give the same pixels.
     job.hidden->setWorkingThreadsLimit(1);
     job.copy = new KisPaintLayer(job.hidden, "copy", OPACITY_OPAQUE_U8, device);
+    if (readsOtherLayers(job))
+        job.hidden->addNode(new KisPaintLayer(job.hidden, "below", OPACITY_OPAQUE_U8, everythingBelow(image, nodeOf(image, job.layer))));
     job.hidden->addNode(job.copy);
+    if (job.hidden->root()->childCount() > 1) job.hidden->refreshGraphAsync();
     const QString inside = job.json["inside"].toString();
     job.inside = inside.isEmpty() ? nullptr : readMask(inside, job.hidden);
 }
