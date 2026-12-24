@@ -75,7 +75,8 @@ public:
         return weave * (.4f * std::max(a, b) + .3f * noise(x * .5f / m_scale, y * .5f / m_scale, 94) + .35f * noise(x * .16f / m_scale, y * .16f / m_scale, 95));
     }
     void paint(const Stroke &s);
-    std::vector<float> light(float azimuth = 2.2f) const;     // colour with light, straight alpha, 4 floats for each pixel
+    // Colour with light for one area: straight alpha, 8 bit RGBA. k canvas cells in each direction make one pixel.
+    std::vector<unsigned char> image(int x0, int y0, int wide, int high, int k, float azimuth = 2.2f) const;
 
 private:
     float m_scale;
@@ -252,25 +253,38 @@ inline void Canvas::settle(int x0, int y0, int x1, int y1, int rounds)
     }
 }
 
-inline std::vector<float> Canvas::light(float az) const
+inline std::vector<unsigned char> Canvas::image(int x0, int y0, int wide, int high, int k, float az) const
 {
-    std::vector<float> z(cells.size()), out(cells.size() * 4);
-    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) { const float p = cells[size_t(y) * w + x].h; z[size_t(y) * w + x] = p + thread(x, y) * std::exp(-p / (2.5f * weave)); }
+    const int edge = int(16 * m_scale), X0 = x0 * k - edge, Y0 = y0 * k - edge, WW = wide * k + 2 * edge, HH = high * k + 2 * edge;
+    std::vector<float> z(size_t(WW) * HH);
+    for (int y = 0; y < HH; ++y) for (int x = 0; x < WW; ++x) {
+        const int cx = std::clamp(x + X0, 0, w - 1), cy = std::clamp(y + Y0, 0, h - 1); const float p = cells[size_t(cy) * w + cx].h;
+        z[size_t(y) * WW + x] = p + (p < 9 * weave ? thread(cx, cy) * std::exp(-p / (2.5f * weave)) : 0);
+    }
     const float el = .82f, lx = std::cos(az) * std::cos(el), ly = -std::sin(az) * std::cos(el), lz = std::sin(el), hz = lz + 1, hl = std::sqrt(lx * lx + ly * ly + hz * hz);
-    auto at = [&](int x, int y) { return z[size_t(std::clamp(y, 0, h - 1)) * w + std::clamp(x, 0, w - 1)]; };
-    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
-        const size_t i = size_t(y) * w + x; const Cell &p = cells[i];
-        const float gx = (at(x + 1, y) - at(x - 1, y)) * .5f, gy = (at(x, y + 1) - at(x, y - 1)) * .5f, nl = 1 / std::sqrt(1 + gx * gx + gy * gy);
-        const float dif = std::max(0.f, (-gx * lx - gy * ly + lz) * nl), hf = std::max(0.f, (-gx * lx - gy * ly + hz) * nl / hl);
-        float shade = 0;                                               // the shadow of thicker paint towards the light
-        for (int k = 1; k <= 14; ++k) { const float d = k * m_scale * .9f, rise = at(int(x + std::cos(az) * d), int(y - std::sin(az) * d)) - z[i] - d * std::tan(el) * .9f; shade = std::max(shade, rise / (1.5f * m_scale)); }
-        shade = clamp(shade, 0, 1) * .55f;
-        const float body = step(.05f, .75f, p.h / m_scale), lit = (.30f + .70f * dif / lz) * (1 - shade);
-        const float gloss = (.22f * std::pow(hf, 120.f) + .02f * std::pow(hf, 16.f)) * (1 - shade) * body;
-        const float a = std::max(body, body + (1 - body) * shade * .6f);       // thick paint also throws a shadow on the bare canvas
-        float rgb[3]; unpigment(p.top, rgb);
-        for (int c = 0; c < 3; ++c) out[i * 4 + c] = clamp((rgb[c] * lit + gloss) * (a > 0 ? body / a : 0), 0, 1);
-        out[i * 4 + 3] = a;
+    auto at = [&](int x, int y) { return z[size_t(std::clamp(y, 0, HH - 1)) * WW + std::clamp(x, 0, WW - 1)]; };
+    std::vector<unsigned char> out(size_t(wide) * high * 4);
+    for (int oy = 0; oy < high; ++oy) for (int ox = 0; ox < wide; ++ox) {
+        float sum[4] = {0, 0, 0, 0};
+        for (int sy = 0; sy < k; ++sy) for (int sx = 0; sx < k; ++sx) {
+            const int x = ox * k + sx + edge, y = oy * k + sy + edge, cx = x + X0, cy = y + Y0;
+            if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
+            const Cell &p = cells[size_t(cy) * w + cx]; const float here = at(x, y);
+            float shade = 0;                                           // the shadow of thicker paint towards the light
+            for (int n = 1; n <= 14; ++n) { const float d = n * m_scale * .9f, rise = at(int(x + std::cos(az) * d), int(y - std::sin(az) * d)) - here - d * std::tan(el) * .9f; shade = std::max(shade, rise / (1.5f * m_scale)); }
+            shade = clamp(shade, 0, 1) * .55f;
+            const float body = step(.05f, .75f, p.h / m_scale), a = std::max(body, body + (1 - body) * shade * .6f);       // thick paint also throws a shadow on the bare canvas
+            if (a <= 0) continue;
+            const float gx = (at(x + 1, y) - at(x - 1, y)) * .5f, gy = (at(x, y + 1) - at(x, y - 1)) * .5f, nl = 1 / std::sqrt(1 + gx * gx + gy * gy);
+            const float dif = std::max(0.f, (-gx * lx - gy * ly + lz) * nl), hf = std::max(0.f, (-gx * lx - gy * ly + hz) * nl / hl);
+            const float lit = (.30f + .70f * dif / lz) * (1 - shade), gloss = (.22f * std::pow(hf, 120.f) + .02f * std::pow(hf, 16.f)) * (1 - shade) * body;
+            float rgb[3]; unpigment(p.top, rgb);
+            for (int c = 0; c < 3; ++c) sum[c] += clamp(rgb[c] * lit + gloss, 0, 1) * body;
+            sum[3] += a;
+        }
+        unsigned char *o = &out[(size_t(oy) * wide + ox) * 4];
+        for (int c = 0; c < 3; ++c) o[c] = sum[3] > 0 ? (unsigned char)std::lround(255 * toSrgb(sum[c] / sum[3])) : 0;
+        o[3] = (unsigned char)std::lround(255 * sum[3] / (k * k));
     }
     return out;
 }

@@ -17,13 +17,7 @@ int main(int, char **v)
         o.size *= k; o.color = oil::pigment(r, g, b); while (count--) { oil::Pen p; s >> p.x >> p.y >> p.p; p.x *= k; p.y *= k; o.pens.push_back(p); }
         const auto t = clock::now(); canvas.paint(o); const double d = since(t); all += d; worst = std::max(worst, d); ++n;
     }
-    const auto t = clock::now(); const auto lit = canvas.light(); std::vector<unsigned char> out(size_t(w) * h * 4);
-    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
-        float c[4] = {0, 0, 0, 0};
-        for (int a = 0; a < k; ++a) for (int b = 0; b < k; ++b) { const float *p = &lit[(size_t(y * k + a) * w * k + x * k + b) * 4]; for (int i = 0; i < 3; ++i) c[i] += p[i] * p[3]; c[3] += p[3]; }
-        for (int i = 0; i < 3; ++i) out[(size_t(y) * w + x) * 4 + i] = (unsigned char)std::lround(255 * oil::toSrgb(c[3] > 0 ? c[i] / c[3] : 0));
-        out[(size_t(y) * w + x) * 4 + 3] = (unsigned char)std::lround(255 * c[3] / (k * k));
-    }
+    const auto t = clock::now(); const auto out = canvas.image(0, 0, w, h, k);
     std::ofstream(v[2], std::ios::binary).write((char *)out.data(), long(out.size()));
     std::printf("%d strokes, %.1f ms each (longest %.1f), light %.0f ms\n", n, all / std::max(1, n), worst, since(t));
 }
