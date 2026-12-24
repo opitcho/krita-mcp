@@ -6,7 +6,7 @@ A tool is an action an agent can call, such as `draw` or `view`. A brush is not 
 
 ## The three parts
 
-**The server** (Python, MIT) is what Claude Code or Codex starts. It exposes the 11 tools below, checks arguments, prepares pictures (grid lines, brush images), and passes the work to Krita. It opens Krita if it is closed. It only reads and writes files in `/Users/oscar/programming/drawing`.
+**The server** (Python, MIT) is what Claude Code or Codex starts. It exposes the 10 tools below, checks arguments, prepares pictures (grid lines, brush images), and passes the work to Krita. It opens Krita if it is closed. It only reads and writes files in `/Users/oscar/programming/drawing`.
 
 **The core** (GPL) is the plugin inside Krita, and the only part that changes a drawing. It has two pieces:
 - A Python plugin receives requests, checks who owns a layer, stores the strokes, and calls Krita's Python API. It listens on a socket file that only your macOS user can open, so there is no open port. It handles one request at a time, in order of arrival, so agents need no locks between them.
@@ -56,7 +56,7 @@ The server serves these files to Claude Code. For Codex, we copy the same folder
 open(doc="study.kra", width=2400, height=1600)
 
 # 1. Put a reference picture on a layer, and look at it with numbered lines every 100 pixels.
-krita(doc="study.kra", agent="lead", calls=[
+krita(doc="study.kra", calls=[
     {"on": "doc", "do": "createFileLayer", "args": ["reference", "sketch.png", "None"]},
     {"on": "layer:/", "do": "addChildNode", "args": ["$0", null]}])
 view(doc="study.kra", layers=["reference"], area=[400, 200, 800, 600], grid=100)
@@ -66,17 +66,17 @@ make_brush(name="soft graphite", base="c) Pencil-3 Large 4B", texture="grain.png
            settings={"Texture/Pattern/Scale": 0.4})
 
 # 3. Paint. "left/edge" is the name of this group of strokes.
-draw(doc="study.kra", layer="left/edge", agent="lead", brush={"name": "soft graphite", "size": 7},
+draw(doc="study.kra", layer="left/edge", brush={"name": "soft graphite", "size": 7},
      strokes=[{"points": [[512, 340, 0.2], [548, 322.5, 0.6], [597, 331, 0.3]]},
               {"points": [[514, 343, 0.1], [560, 325, 0.4]]}])
 
 # 4. Look again. The second stroke (number 1) is too short, so replace only that one.
 view(doc="study.kra", area=[480, 280, 160, 120])
-draw(doc="study.kra", layer="left/edge", agent="lead", replace=[1], brush={"name": "soft graphite", "size": 7},
+draw(doc="study.kra", layer="left/edge", replace=[1], brush={"name": "soft graphite", "size": 7},
      strokes=[{"points": [[514, 343, 0.1], [556, 325, 0.35], [596, 334, 0.15]]}])
 ```
 
-**Names.** A named group of strokes is one Krita layer, and `layer` is its name. `left/edge` is the layer `edge` in the folder `left`; `draw` creates both if they are missing. Every later call that replaces, copies, undoes, moves, hides, animates or claims the group uses that name. You see the same names in Krita's layer list, so we need no second naming system.
+**Names.** A named group of strokes is one Krita layer, and `layer` is its name. `left/edge` is the layer `edge` in the folder `left`; `draw` creates both if they are missing. Every later call that replaces, copies, undoes, moves, hides or animates the group uses that name. You see the same names in Krita's layer list, so we need no second naming system.
 
 **The grid.** It is an option of `view`, off by default. The lines are drawn on the returned picture only, never in the file. The numbers are document pixels, so an agent can use them directly in `points`.
 
@@ -97,9 +97,9 @@ Step 6 makes corrections possible. To replace stroke 1, the core clears the laye
 - **See:** `view`. Get a picture of the drawing, with a grid or a reference beside it if wanted.
 - **Brushes:** `brushes`, `make_brush`. Find a brush, or make a new one.
 - **Animate:** `animate`. Turn a drawing into frames.
-- **Organise:** `claim`, `krita`. Take ownership of a layer, or call one of Krita's own functions.
+- **Organise:** `krita`. Call one of Krita's own functions, such as layer order or opacity.
 
-**The rule:** a tool exists only when the `krita` tool cannot already do the job. `krita` calls functions Krita offers to plugins: layer order and opacity, masks, selections, filters, text, shapes, placing a picture. The other ten add what is missing there: real pen strokes, stored strokes, undo per layer, pictures with a grid or reference, brush making, movement, ownership, and safe opening and saving.
+**The rule:** a tool exists only when the `krita` tool cannot already do the job. `krita` calls functions Krita offers to plugins: layer order and opacity, masks, selections, filters, text, shapes, placing a picture. The other nine add what is missing there: real pen strokes, stored strokes, undo per layer, pictures with a grid or reference, brush making, movement, and safe opening and saving.
 
 ### Files
 
@@ -107,7 +107,7 @@ Step 6 makes corrections possible. To replace stroke 1, the core clears the laye
 open(doc=None, width=None, height=None, fps=24)
 open(doc="study.kra")
 ```
-Opens a file, or creates it if you give a size. Without `doc`, it lists the open files. Returns the size, frame rate, and every layer with its owner and stroke count.
+Opens a file, or creates it if you give a size. Without `doc`, it lists the open files. Returns the size, frame rate, and every layer with its stroke count.
 
 ```python
 save(doc, path=None, frames=None)
@@ -118,8 +118,8 @@ Saves the `.kra`, or exports to the type in `path`: PNG, GIF or MP4. For video, 
 ### Draw
 
 ```python
-draw(doc, layer, strokes, agent, brush=None, replace=None, inside=None, frame=0)
-draw(doc="study.kra", layer="right/edge", agent="lead", strokes=[
+draw(doc, layer, strokes, brush=None, replace=None, inside=None, frame=0)
+draw(doc="study.kra", layer="right/edge", strokes=[
     {"copy": "left/edge", "strokes": [0, 1], "move": [600, 0], "turn": 12},
     {"points": [[1100, 400], [1180, 380], [1190, 460]], "fill": "#d8d2c4", "soften": 12}])
 ```
@@ -137,8 +137,8 @@ strokes(doc="study.kra", layer="left/edge")
 Returns the stored strokes of a layer, with their numbers, points and brushes, so an agent can edit or continue work it did not make.
 
 ```python
-undo(doc, layer, agent, steps=1)
-undo(doc="study.kra", layer="left/edge", agent="lead")
+undo(doc, layer, steps=1)
+undo(doc="study.kra", layer="left/edge")
 ```
 Takes back the last calls that changed the pixels of this layer. It restores the snapshot, so the work of other agents stays. Krita's own undo has one history per file, which would take back whatever came last from anyone. We keep the last 20 calls per layer until Krita closes.
 
@@ -168,8 +168,8 @@ Makes a new brush, or a new version of one that agents made. Installed brushes c
 ### Animate
 
 ```python
-animate(doc, agent, parts, poses, swaps=[])
-animate(doc="study.kra", agent="lead",
+animate(doc, parts, poses, swaps=[])
+animate(doc="study.kra",
         parts=[{"name": "arm", "layers": ["left"], "pivot": [520, 600], "bend": [[520, 600], [560, 380]]}],
         poses=[{"part": "arm", "at": 12, "turn": 15, "take": 6}, {"part": "arm", "at": 30, "turn": 0, "take": 8}],
         swaps=[{"show": "mouth/open", "instead_of": "mouth/closed", "at": 20, "for": 4}])
@@ -179,14 +179,8 @@ Turns a drawing into frames. A part is a set of layers that move together. A pos
 ### Organise
 
 ```python
-claim(doc, layer, agent, take_from=None)
-claim(doc="study.kra", layer="left", agent="lead", take_from="left-artist")
-```
-Makes `agent` the owner of a layer, or of a folder and everything in it. If it already has an owner, `take_from` must name that owner. `agent=None` releases it. Returns the owner.
-
-```python
-krita(doc, agent, calls)
-krita(doc="study.kra", agent="lead", calls=[
+krita(doc, calls)
+krita(doc="study.kra", calls=[
     {"on": "layer:left/shade", "do": "setBlendingMode", "args": ["multiply"]},
     {"on": "layer:left/shade", "do": "setOpacity", "args": [180]}])
 ```
@@ -194,14 +188,14 @@ Calls functions from Krita's Python API by name: layer order, opacity, blend mod
 
 ## How each tool is implemented
 
-Three pieces do the work. The **server** checks arguments and paths and prepares pictures. The **plugin** (Python, inside Krita) checks ownership, keeps the stored strokes, and calls Krita's Python functions. The **C++ library** is called only where Python is not enough.
+Three pieces do the work. The **server** checks arguments and paths and prepares pictures. The **plugin** (Python, inside Krita) keeps the stored strokes, and calls Krita's Python functions. The **C++ library** is called only where Python is not enough.
 
 **Files**
-- `open`: the server checks the path. The plugin calls `createDocument` or `openDocument`, shows the file in a Krita window, and loads the strokes and owners stored in it. No C++.
+- `open`: the server checks the path. The plugin calls `createDocument` or `openDocument`, shows the file in a Krita window, and loads the strokes stored in it. No C++.
 - `save`: the server copies the previous version. The plugin waits until painting is done, then calls `saveAs` or `exportImage` with dialogs turned off. For video, it exports one PNG per frame and the server runs `ffmpeg`. No C++.
 
 **Draw**
-- `draw`: the plugin checks the owner, then:
+- `draw`: the plugin does this:
   1. `core_snapshot(layer, "keep")` stores the pixels for `undo`.
   2. The plugin turns the points into a dense curve and prepares the brush settings.
   3. `core_paint(layer, brush, strokes)` paints each curve as one pen stroke.
@@ -221,7 +215,6 @@ Three pieces do the work. The **server** checks arguments and paths and prepares
 - `animate`: the server moves the stored points for each pose. For every frame that changes, `core_frame(layer, frame, "add")` creates the frame and `core_paint` paints the moved strokes on it.
 
 **Organise**
-- `claim`: the plugin keeps a list of layers and owners. Every changing call is checked against it. No C++.
 - `krita`: the plugin looks each function up in the allowed list and calls it. If a call changes pixels, `core_snapshot` is taken first, so `undo` works here too.
 
 **So the C++ library has four functions, each used by few tools:**
@@ -230,7 +223,7 @@ Three pieces do the work. The **server** checks arguments and paths and prepares
 - `core_frame`: `animate`, and `draw` when it is given a frame
 - `core_import`: `make_brush`
 
-`open`, `save`, `strokes`, `view`, `brushes` and `claim` need no C++, so they can be built without waiting for it.
+`open`, `save`, `strokes`, `view` and `brushes` need no C++, so they can be built without waiting for it.
 
 ## Making your own brush
 
@@ -249,12 +242,15 @@ We add no automatic hand wobble. In the pencil prototype, many light strokes pla
 
 A parent draws one file with two subagents:
 
-1. The parent claims the folder `left` for `left-artist` and `right` for `right-artist`, and puts that name in each subagent's instructions.
-2. Both subagents call `draw` at the same time. The core paints one call, then the other. No call depends on a selected layer or current brush, so they cannot disturb each other.
-3. If `right-artist` draws on `left/edge`, nothing is painted and it gets: `left is owned by left-artist`. Anyone may view or copy it.
-4. If `left-artist` stops, the parent calls `claim` with `take_from="left-artist"`, reads the work with `strokes`, and continues. A late call from the old agent is refused.
+1. The parent gives each subagent its layers in its instructions: "draw only in the folder `left`", "draw only in the folder `right`".
+2. Both call `draw` at the same time. The core paints one call, then the other. Every call names its own layer, brush and colour, so they cannot change each other's settings.
+3. Either can `view` the whole drawing at any time, including the other's work.
+4. `undo` works on one layer, so it leaves the other folder alone.
+5. If a subagent stops, the parent reads its layers with `strokes` and continues, or gives them to another agent.
 
-Agents on different files work the same way. An agent that draws on an unclaimed layer becomes its owner. Calls that affect the whole file, such as resize or flatten, are refused while another agent owns a layer in it. The agent name is needed because MCP does not tell the server which subagent is calling. It prevents mistakes, not cheating, so we add no keys or permissions.
+**The server does not check who draws where.** It cannot tell subagents apart, because they share one connection. Agents are trusted to keep to the layers they were given, and the skill says so. If one draws on the wrong layer, `undo` on that layer takes it back. Actions on the whole file, such as resizing it, are left to the parent.
+
+Agents on different files work the same way.
 
 ## How animation works inside
 
@@ -267,7 +263,7 @@ Only frames where something changes are painted. Each frame is a separate reques
 1. **Prove the C++ library.** Install CMake and Ninja, fetch Krita's source and matching Qt headers, build only our library, and load it in the installed Krita. *You see:* one curved stroke with changing pressure and tilt, next to the same stroke made with Python's `paintLine`, which has no tilt.
 2. **Draw and look.** Build the socket, `open`, `save`, `draw`, `strokes`, `undo`, `view` and `krita`. *You see:* an agent paints a named group, looks at it, and changes one stroke.
 3. **Brushes.** Build `brushes` and `make_brush`. *You see:* the full example above, a picture card for every installed brush, and a brush made from a generated picture in your own brush list.
-4. **Several agents.** Build `claim` and the owner checks. *You see:* two agents painting one file and a third painting another, a refused call, and a takeover.
+4. **Several agents.** Test the tools with agents working at the same time. *You see:* two agents painting one file, a third painting another, and the parent finishing a layer that a subagent left.
 5. **Animation.** Build `animate` and video export. *You see:* one clip made with poses and one drawn frame by frame.
 6. **Skill and final check.** Write the skill from what worked in steps 2 to 5. Then you choose a target picture and a target clip. A fresh agent gets only the server and the skill. *You see:* target and result side by side, with the full list of calls. If it falls short, we fix the tool or skill responsible and run it again with another fresh agent.
 
