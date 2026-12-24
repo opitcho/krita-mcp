@@ -25,11 +25,23 @@ extern "C" {  // JSON text in and out, always called on Krita's main thread
 
 ```
 SKILL.md        the working loop: look, draw, look again, correct; how to name layers; how to split work
-brushes.md      what each brush setting does, by engine, with examples
+brushes.md      index: one line per brush, grouped by family, and which family suits what
+brushes/        one page per family, with a card for every installed brush
+settings.md     what each brush setting does, by engine, with examples
 pencil.md       worked example: how pencil and paper behave, and the calls that produce it
 animation.md    timing, holds, overlapping movement, frame-by-frame drawing
 krita-api.md    every Krita method that the `krita` tool accepts, generated from Krita's own API file
 ```
+
+**A card for every brush.** Each card has one or two sentences (what it looks like, what it suits, what to avoid) and one picture. The picture shows the same brush under different settings, always in the same layout: light, medium and firm pressure, three sizes, low and full opacity, tilt, and a filled patch. A script paints every picture through `draw`, so an agent can get the same result. An agent looks at each picture and writes the text.
+
+```
+c) Pencil-3 Large 4B      pencil, paper texture on
+Wide, dark, grainy line. Good for shading and firm outlines. Too heavy for fine detail.
+[picture: pressure 0.2 / 0.5 / 0.9 · size 5 / 15 / 40 · opacity 0.3 / 1 · tilt · patch]
+```
+
+An agent reads the index, then opens only the family it needs. `brushes(name=...)` also returns the card of a single brush. Brushes made with `make_brush` get a card in the same way.
 
 The server serves these files to Claude Code. For Codex, we copy the same folder into its skills folder.
 
@@ -134,7 +146,7 @@ Returns a picture. `area` zooms in on `[x, y, width, height]`. `layers` shows on
 brushes(search=None, name=None)
 brushes(name="c) Pencil-3 Large 4B")
 ```
-With `search`, returns matching brush names with their engine. With `name`, returns every setting of that brush and its current value. Krita stores a brush as a list of named settings, and we expose that list unchanged.
+With `search`, returns matching brush names with their engine. With `name`, returns its card (text and picture), and every setting with its current value. Krita stores a brush as a list of named settings, and we expose that list unchanged.
 
 ```python
 make_brush(name, base, tip=None, texture=None, settings=None)
@@ -204,7 +216,7 @@ Only frames where something changes are painted. Each frame is a separate reques
 
 1. **Prove the C++ library.** Install CMake and Ninja, fetch Krita's source and matching Qt headers, build only our library, and load it in the installed Krita. *You see:* one curved stroke with changing pressure and tilt, next to the same stroke made with Python's `paintLine`, which has no tilt.
 2. **Draw and look.** Build the socket, `open`, `save`, `draw`, `place`, `strokes`, `undo`, `view` and `krita`. *You see:* an agent paints a named group, looks at it, and changes one stroke.
-3. **Brushes.** Build `brushes` and `make_brush`. *You see:* the full example above, a test sheet for each of the 16 engines, and a brush made from a generated picture in your own brush list.
+3. **Brushes.** Build `brushes` and `make_brush`. *You see:* the full example above, a picture card for every installed brush, and a brush made from a generated picture in your own brush list.
 4. **Several agents.** Build `claim` and the owner checks. *You see:* two agents painting one file and a third painting another, a refused call, and a takeover.
 5. **Animation.** Build `animate` and video export. *You see:* one clip made with poses and one drawn frame by frame.
 6. **Skill and final check.** Write the skill from what worked in steps 2 to 5. Then you choose a target picture and a target clip. A fresh agent gets only the server and the skill. *You see:* target and result side by side, with the full list of calls. If it falls short, we fix the tool or skill responsible and run it again with another fresh agent.
