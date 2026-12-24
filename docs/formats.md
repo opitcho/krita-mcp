@@ -88,3 +88,6 @@ A section is `{"strokes": [...]}`. Every stroke has:
 - for strokes: `brush` (`name@version`), `size`, `color`, `seed`, `erase`, `curve` (version of the curve rule, now 1)
 - for fills: `fill`, `soften`
 - for images: `image` (checksum of the original, kept as `krita-mcp/image/<checksum>`), and the settings from `plan.md`
+- also: `prepared` (checksum of the prepared picture), `inside` and `inside_matrix` (the mask the stroke was painted through, and how it moved since), `made` (made by `animate`)
+
+A section can also have `made`, and `"pixels": "by hand"` when the user painted on it. Installed brushes are stored without `@version`. `core_brush_file` saves a brush into the file and loads it back. In a job, every item can have its own `inside`, which replaces the one of the job. In `krita` calls, `{"on": "krita"}` calls a function of the program instead of a layer.

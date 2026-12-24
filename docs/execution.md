@@ -178,6 +178,8 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 
 What was different from the plan: Qt refuses to seed its shared random generator, so the library writes its state directly. A stroke needs Krita's update job before it ends, otherwise nothing is painted. If the size check of 1.1 is not possible from outside, the version check and these tests take its place.
 
+**Step 2, draw and look:** works through the real MCP server: 300 strokes in one section, one stroke replaced, exact undo, pictures, masks, moving sections together, save and reopen. 103 tests in a real Krita and 223 fast tests pass. A first still life was drawn and corrected with the tools only. Different from the plan: `undo` does not cover `krita` calls, and an `edit` with masks, groups or opacity takes several Ctrl+Z.
+
 **Step 3.1, making brushes:** five very different brushes are copied and changed, and the originals stay intact. New versions repeat their pixels after a restart. A test brush made from three height maps shows that ridges, a black margin and paint that runs out all work. It is only a test of the tool, not a brush to ship or copy. MyPaint's pigment mode did not turn yellow and blue into green in our test, so agents must choose mixed colours themselves. A single dot with a smudge brush paints nothing.
 
 Two things to know. Krita drops Ctrl+Z if it is pressed while the picture is still being refreshed; that is also true for the user's own strokes. And one early run of the item test passed 17 of 18 checks; which one failed was not recorded, and the 20 runs with recorded results after it all passed.
