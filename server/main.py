@@ -55,7 +55,7 @@ class App:
         self.late = {}                          # (tool, arguments) -> list of (task, id, state, until)
         self.bus = InMemorySubscriptionBus()
         self.listen = ListenHandler(self.bus)
-        self.subscribers = {}                   # uri -> list of sessions; None for a listener of the bus
+        self.subscribers = {}                   # uri -> (full path, list of sessions); None is a listener of the bus
         self.table = {}
         for name in NAMES:
             fn = getattr(self.tools, "krita_tool" if name == "krita" else name)
@@ -142,6 +142,8 @@ class App:
 
     def write_log(self, line):
         """One line for each call in logs/, without image data."""
+        if not self.folder.usable():
+            return
         try:
             folder = os.path.join(self.folder.root, "logs")
             os.makedirs(folder, exist_ok=True)
@@ -203,28 +205,30 @@ class App:
             path = self.drawing(uri)
         except ValueError as err:
             raise MCPError(types.INVALID_PARAMS, sentence(str(err))) from None
-        self.subscribers.setdefault(uri, []).append(session)
+        self.subscribers.setdefault(uri, (path, []))[1].append(session)
         watch = self.tools.watch(path)
         watch.subscribed = True
         watch.start()
 
     def unwatch(self, uri, session):
-        sessions = self.subscribers.get(uri, [])
+        path, sessions = self.subscribers.get(uri, (None, []))
         if session in sessions:
             sessions.remove(session)
-        if not sessions:
-            self.subscribers.pop(uri, None)
-            path = self.drawing(uri)
-            if path not in {self.drawing(u) for u in self.subscribers}:
+        if path and not sessions:
+            del self.subscribers[uri]
+            if path not in [p for p, _ in self.subscribers.values()]:
                 self.tools.watch(path).subscribed = False       # the wait ends by itself, so no message is lost
 
     async def notify(self, path):
-        for uri, sessions in list(self.subscribers.items()):
-            if self.drawing(uri) != path:
+        for uri, (subscribed, sessions) in list(self.subscribers.items()):
+            if subscribed != path:
                 continue
             await self.bus.publish(ResourceUpdated(uri=uri))
             for session in [s for s in sessions if s is not None]:
-                await session.send_resource_updated(uri)
+                try:
+                    await session.send_resource_updated(uri)
+                except Exception as err:        # that client is gone; the message stays for `view`
+                    log.warning("could not notify: %s", err)
 
     async def subscribe(self, ctx, params):
         self.watch(str(params.uri), ctx.session)

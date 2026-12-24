@@ -3,6 +3,7 @@
 import math
 import subprocess
 import sys
+import time
 
 import pytest
 from common import geometry as g
@@ -209,3 +210,13 @@ def test_no_heavy_imports():
     code = ("import sys; sys.modules['numpy'] = sys.modules['PIL'] = None; "
             "import common.geometry, common.strokes, common.movement, common.formats")
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+@pytest.mark.parametrize("text", [
+    "<svg>" + "<!DOCTYPE " * 200_000, '<svg style="url(' + " " * 500_000 + '"/>', f'<svg><g transform="{"a" * 500_000}"/></svg>',
+    f'<svg><g transform="{"scale(" * 100_000}"/></svg>', f'<svg width="{"1" * 500_000}!"><path d="M0 0L1 1"/></svg>', f'<svg><path d="M{"1 " * 300_001}"/></svg>'])
+def test_hostile_svg_is_refused_quickly(text):
+    start = time.process_time()
+    with pytest.raises(ValueError):
+        g.svg_file(text)
+    assert time.process_time() - start < 2

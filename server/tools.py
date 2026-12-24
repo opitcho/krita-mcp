@@ -52,8 +52,11 @@ class Tools:
             docs = (await self.krita("documents"))["docs"]
             return {"docs": [self.named(d) for d in docs]}
         need((width is None) == (height is None), "give both width and height to create a drawing, or neither to open one")
-        path = self.folder.full(doc, [*KRA, *checks.PICTURES], "doc", must_exist=width is None)
+        path = self.folder.full(doc, [*KRA, *checks.PICTURES], "doc", must_exist=False)
         there = os.path.isfile(path)
+        if width is None and not there:
+            near = checks.closest(self.folder.short(path), self.folder.files([*KRA, *checks.PICTURES]))
+            raise ValueError(f"there is no file {doc}. To create a drawing, give width and height.{near}")
         if width is not None:
             width, height = checks.whole(width, 1, 16384, "width"), checks.whole(height, 1, 16384, "height")
             need(there or path.lower().endswith(".kra"), "a new drawing must end in .kra")
@@ -154,7 +157,7 @@ class Tools:
                 elif kind == "svg":
                     ready += await self.svg(full, entry, "color" in whole_call, where, left_out)
                 else:
-                    ready.append(checks.stroke(entry, where))
+                    ready.append(await asyncio.to_thread(checks.stroke, entry, where))    # long lists must not hold up other calls
             need(len(ready) <= checks.MOST_STROKES, f"this call has {len(ready)} strokes. The most is {checks.MOST_STROKES}. Split it into several calls")
             if inside is not None:
                 inside = await self.inside(full, inside, os.path.join(temp, "inside.png"))
@@ -170,7 +173,7 @@ class Tools:
             need(isinstance(entry["strokes"], list), f"{where} strokes must be a list of stroke numbers")
             by_n = {s["n"]: s for s in found}
             for n in entry["strokes"]:
-                need(n in by_n, f"{where}: {source!r} has no stroke {n!r}. It has: {', '.join(map(str, by_n)) or 'none'}")
+                need(number(n) and n in by_n, f"{where}: {source!r} has no stroke {n!r}. It has: {', '.join(map(str, by_n)) or 'none'}")
             found = [by_n[n] for n in entry["strokes"]]
         need(found, f"{where}: {source!r} has no stored strokes to copy")
         x, y, w, h = g.join([st.bounds(s) for s in found])
@@ -202,30 +205,10 @@ class Tools:
         paint = checks.paint(entry, where)
         source = self.folder.full(entry["svg"], [".svg"], f"{where} svg")
         need(os.path.getsize(source) < 20_000_000, f"{entry['svg']} is larger than 20 MB")
-        file = await asyncio.to_thread(lambda: g.svg_file(pathlib.Path(source).read_bytes()))
-        left_out.update(file["left_out"])
-        about, (x, y, w, h) = await self.document(full), file["box"]
-        width, height = entry.get("width"), entry.get("height")
-        need(w > 0 or not width, f"{where}: the SVG has no width")
-        need(h > 0 or not height, f"{where}: the SVG has no height")
-        kx = width / w if width else height / h if height else 1
-        ky = height / h if height else kx
-        at = entry.get("at") or [about["width"] / 2, about["height"] / 2]
-        place = g.multiply(g.change((0, 0), move=at, turn=entry.get("turn"), mirror=entry.get("mirror")),
-                           [kx, 0, 0, ky, -kx * (x + w / 2), -ky * (y + h / 2)])
-        out = []
-        for shape in file["shapes"]:
-            path, fill, line = g.transform(shape["path"], place), svg_color(shape["fill"]), svg_color(shape["stroke"])
-            if shape["fill"] == "none" and shape["stroke"] == "none":
-                continue                                            # invisible
-            if fill:
-                area = {"path": path, "fill": fill, "soften": 0, **({"opacity": paint["opacity"]} if "opacity" in paint else {})}
-                if st.contours(area):
-                    out.append(area)
-                if not line:
-                    continue
-            color = {"color": line} if line and not has_color else {}
-            out += [{**color, "path": part, **paint} for part in g.split(path)]
+        about = await self.document(full)
+        out, others = await asyncio.to_thread(svg_strokes, pathlib.Path(source).read_bytes(), entry, paint, has_color,
+                                              (about["width"], about["height"]), where)
+        left_out.update(others)
         return out
 
     async def inside(self, full, inside, out):
@@ -311,10 +294,13 @@ class Tools:
         An entry can be sent back to `draw`, for example changed and with replace=[n].
         in_sync false means that somebody changed the pixels by hand: single strokes cannot be replaced then, only added."""
         answer = await self.krita("strokes", doc=self.doc(doc), layer=checks.layer(layer), frame=checks.whole(frame, 0, checks.MOST_FRAME, "frame"))
-        for s in answer["strokes"]:
-            if "path" in s:
-                line = g.Line(g.split(s["path"])[0])
-                s["on_line"] = [[round(v, 1) for v in line.point(line.length * i / 8)] for i in range(9)]
+
+        def work():
+            for s in answer["strokes"]:
+                if "path" in s:
+                    line = g.Line(g.split(s["path"])[0])
+                    s["on_line"] = [[round(v, 1) for v in line.point(line.length * i / 8)] for i in range(9)]
+        await asyncio.to_thread(work)
         return answer
 
     async def undo(self, doc: str, layer: str, steps: int = 1):
@@ -354,9 +340,13 @@ class Tools:
         other = self.folder.full(beside, checks.PICTURES, "beside") if beside is not None else None
         about = await self.document(full)
         size = about["width"], about["height"]
-        x, y, w, h = area or [0, 0, *size]
-        count = len(frames) + bool(other)
-        columns, scale = pic.layout(min(w, size[0]), min(h, size[1]), count, bool(spacing))
+        if area:                                                    # only what is inside the drawing
+            x, y = max(0, math.floor(area[0])), max(0, math.floor(area[1]))
+            w, h = min(size[0], math.ceil(area[0] + area[2])) - x, min(size[1], math.ceil(area[1] + area[3])) - y
+            need(w > 0 and h > 0, f"area lies outside the drawing, which is {size[0]} x {size[1]} pixels")
+            area = [x, y, w, h]
+        w, h = area[2:] if area else size
+        columns, scale = pic.layout(w, h, len(frames) + bool(other), bool(spacing))
         panels, titles = [], []
         for frame in frames:
             im, shown = await self.render(full, area, layers, frame, max(1, math.floor(max(w, h) * min(1, scale) + 1e-6)))
@@ -650,13 +640,13 @@ class Watch:
     async def take(self, seconds):
         end = time.monotonic() + seconds
         self.began = self.began or time.monotonic()
-        while self.message is None and (left := end - time.monotonic()) > 0:
+        stop = False                            # the plugin says when ten minutes have passed; so does this server
+        while self.message is None and not stop and (left := end - time.monotonic()) > 0:
             self.start()                        # an earlier wait may still be open, and then this one joins it
             await asyncio.wait([self.asking], timeout=left)
-            if self.asking.done() and self.message is None and self.asking.result()["event"] == "still drawing":
-                break
+            stop = self.asking.done() and self.asking.result()["event"] == "still drawing"
         if self.message is None:
-            if time.monotonic() - self.began < STILL_DRAWING and not (self.asking.done() and self.asking.result()["event"] == "still drawing"):
+            if not stop and time.monotonic() - self.began < STILL_DRAWING:
                 return {"event": "nothing yet"}
             self.began = None
             return {"event": "still drawing"}
@@ -664,6 +654,36 @@ class Watch:
         if self.subscribed:
             self.start()
         return found
+
+
+def svg_strokes(data, entry, paint, has_color, document, where):
+    """The strokes and fills of an SVG file at their place in the document, and what could not become one."""
+    file = g.svg_file(data)
+    need(len(file["shapes"]) <= checks.MOST_STROKES, f"{where}: the SVG has {len(file['shapes'])} shapes. The most in one call is {checks.MOST_STROKES}")
+    x, y, w, h = file["box"]
+    width, height = entry.get("width"), entry.get("height")
+    need(w > 0 or not width, f"{where}: the SVG has no width")
+    need(h > 0 or not height, f"{where}: the SVG has no height")
+    kx = width / w if width else height / h if height else 1
+    ky = height / h if height else kx
+    at = entry.get("at") or [document[0] / 2, document[1] / 2]
+    place = g.multiply(g.change((0, 0), move=at, turn=entry.get("turn"), mirror=entry.get("mirror")),
+                       [kx, 0, 0, ky, -kx * (x + w / 2), -ky * (y + h / 2)])
+    out = []
+    for shape in file["shapes"]:
+        if shape["fill"] == "none" and shape["stroke"] == "none":
+            continue                                                # invisible
+        path, fill, line = g.transform(shape["path"], place), svg_color(shape["fill"]), svg_color(shape["stroke"])
+        need(len(path) <= checks.MOST_POINTS, f"{where}: a shape in the SVG has {len(path)} pieces. The most is {checks.MOST_POINTS}")
+        if fill:
+            area = {"path": path, "fill": fill, "soften": 0, **({"opacity": paint["opacity"]} if "opacity" in paint else {})}
+            if st.contours(area):
+                out.append(area)
+            if not line:
+                continue
+        color = {"color": line} if line and not has_color else {}
+        out += [{**color, "path": part, **paint} for part in g.split(path)]
+    return out, file["left_out"]
 
 
 def svg_color(text):

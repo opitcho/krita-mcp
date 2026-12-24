@@ -458,12 +458,17 @@ def safe_svg(data):
             data = data.decode("utf-8-sig")
         except UnicodeDecodeError:
             raise ValueError("the SVG file is not UTF-8 text") from None
-    if re.search(r"<!ENTITY|<!DOCTYPE[^>]*\[", data, re.I):
+    kind = re.search("<!DOCTYPE", data, re.I)
+    if kind:                                            # a plain one is harmless, and expat would not follow it
+        start, end = kind.start(), data.find(">", kind.start())
+        if end < 0 or "[" in data[start:end]:
+            raise ValueError("the SVG file defines entities, which are not allowed")
+        data = data[:start] + data[end + 1:]
+    if re.search("<!ENTITY|<!DOCTYPE", data, re.I):
         raise ValueError("the SVG file defines entities, which are not allowed")
     if re.search(r"<\?xml-stylesheet|@import", data, re.I):
         raise ValueError("the SVG file loads a style sheet from outside, which is not allowed")
     data = re.sub(r"^\s*<\?xml[^>]*\?>", "", data)      # its encoding no longer applies
-    data = re.sub(r"<!DOCTYPE[^>]*>", "", data, flags=re.I)
     try:
         root = ET.fromstring(data)
     except ET.ParseError as err:
@@ -481,7 +486,9 @@ def safe_svg(data):
 
 
 def _links_out(text):
-    return re.search(r"url\(\s*['\"]?\s*(?!#|data:|['\"\s])", text, re.I)
+    """Does a style point outside the file? Written without patterns that a hostile file can make slow."""
+    return any(not text[m.end():m.end() + 100].lstrip(" \t\r\n'\"").lower().startswith(("#", "data:"))
+               for m in re.finditer(r"url\(", text, re.I))
 
 
 def _tag(node):
@@ -491,7 +498,7 @@ def _tag(node):
 def _length(text, whole=0, default=0.0):
     if text is None or text.strip() in ("", "auto"):
         return default
-    m = _LENGTH.match(text)
+    m = _LENGTH.match(text) if len(text) < 100 else None
     if not m or (m[2] != "%" and m[2].lower() not in _UNITS):
         raise ValueError(f"the SVG file has a length that cannot be read: {text[:30]!r}")
     value = float(m[1]) * (whole / 100 if m[2] == "%" else _UNITS[m[2].lower()])
@@ -510,7 +517,7 @@ def _numbers(text):
 def svg_transform(text):
     """The matrix of an SVG `transform` attribute."""
     m, rest = IDENTITY, text or ""
-    for name, inner in re.findall(r"(\w+)\s*\(([^)]*)\)", rest):
+    for name, inner in re.findall(r"\b([a-zA-Z]+)[ \t\r\n]{0,9}\(([^()]*)\)", rest):
         v = _numbers(inner)
         rad = [math.radians(n) for n in v]
         try:

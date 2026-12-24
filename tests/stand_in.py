@@ -225,6 +225,9 @@ class StandIn:
 
     def do_render(self, doc, area=None, layers=None, frame=None, max_side=None, out=None):
         d = self.doc(doc)
+        for name in layers or []:
+            if not any(n == name or n.startswith(name + "/") for n in d["layers"]):
+                raise Refuse(f"There is no section named {name}.")
         im = Image.new("RGBA", (d["width"], d["height"]), (0, 0, 0, 0) if layers else "white")
         pen = ImageDraw.Draw(im)
         for name, frames in d["layers"].items():

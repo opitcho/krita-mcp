@@ -271,6 +271,9 @@ def test_krita():
     ({"strokes": [{"image": "../secret.png"}]}, "outside the drawing folder"),
     ({"strokes": [{"image": "images/link.png"}]}, "outside the drawing folder"),
     ({"strokes": [{"copy": "nothing"}]}, "no section named"),
+    ({"strokes": [{"path": [1, 2]}]}, "a path is a list of"),
+    ({"strokes": [{"path": 5}]}, "a path is a list of"),
+    ({"strokes": [LINE], "inside": "nothing"}, "no section named"),
     ({"strokes": [LINE], "doc": "stduy.kra"}, "Did you mean 'study.kra'"),
     ({"strokes": [LINE], "frame": -1}, "frame must be"),
     ({"strokes": [{"image": "images/leaf.png", "corners": [[0, 0], [1, 1], [0, 1], [1, 0]]}]}, "corners must go round"),
@@ -415,6 +418,29 @@ def test_subscribers_are_told(mode):
         await s("draw", doc="study.kra", layer="a", strokes=[LINE])
         assert told.empty()                                       # the agent's own work is not news
     run(test, mode=mode)
+
+
+def test_folders_that_are_not_for_drawings():
+    """Some programs start their servers in the home folder or in /. That must not open every file to an agent."""
+    async def test(s):
+        assert "Set KRITA_CORE_DRAWINGS" in await s.refused("open", doc="a.kra", width=5, height=5)
+        assert not (home / "logs").exists()
+    home = pathlib.Path(tempfile.mkdtemp())
+    for folder in ("/", str(home), str(home / "missing")):
+        run(test, open_doc=False, environment={"KRITA_CORE_DRAWINGS": folder, "HOME": str(home)})
+    home.rmdir()
+
+
+def test_a_cancelled_call_is_not_painted_twice():
+    async def test(s):
+        s.stand.slow["draw"] = 0.4
+        call = dict(doc="study.kra", layer="a", strokes=[LINE])
+        first = asyncio.create_task(s("draw", **call))
+        await asyncio.sleep(0.15)
+        first.cancel()
+        await asyncio.sleep(0.05)
+        assert (await s("draw", **call))[0]["strokes"] == [0] and s.stand.painted == 1
+    run(test)
 
 
 def test_resources():

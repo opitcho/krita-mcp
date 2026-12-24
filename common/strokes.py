@@ -73,7 +73,8 @@ def check(stroke):
     elif "path" in stroke:
         path = stroke["path"]
         size = {"M": 3, "L": 3, "C": 7, "Z": 1}
-        need(path and path[0][0] == "M" and all(size.get(s[0]) == len(s) and all(map(number, s[1:])) for s in path),
+        need(isinstance(path, list) and path and all(isinstance(s, list) and s and isinstance(s[0], str) for s in path)
+             and path[0][0] == "M" and all(size.get(s[0]) == len(s) and all(map(number, s[1:])) for s in path),
              "a path is a list of M, L, C and Z in absolute numbers and starts with M")
         need("fill" in stroke or sum(s[0] == "M" for s in path) == 1, "a line is one continuous path")
         for key in ("pressure", "tilt", "time"):

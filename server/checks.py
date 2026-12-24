@@ -193,7 +193,8 @@ def stroke(entry, where):
     if filled:
         out["fill"] = pic.color(entry["fill"])
         out["soften"] = in_range(entry.get("soften") or 0, 0, 1000, f"{where} soften")
-        need(st.contours(out), f"{where}: the filled shape has no area")
+        x, y, w, h = g.bounds(st.outline(out))
+        need(w > 0 and h > 0, f"{where}: the filled shape has no area")
     else:
         need(entry.get("soften") is None, f"{where}: soften works only with fill")
     return out
@@ -290,9 +291,13 @@ class Folder:
     def __init__(self, root):
         self.root = os.path.realpath(os.path.expanduser(root))
 
+    def usable(self):
+        """Some programs start their servers in / or in the home folder. Those would open every file to an agent."""
+        return os.path.isdir(self.root) and self.root not in ("/", os.path.realpath(os.path.expanduser("~")))
+
     def full(self, name, endings, what="file", must_exist=True):
         need(isinstance(name, str) and name.strip() and "\0" not in name, f"{what} must be a file name")
-        need(os.path.isdir(self.root), "the drawing folder does not exist. Set KRITA_CORE_DRAWINGS to an existing folder")
+        need(self.usable(), "there is no drawing folder. Set KRITA_CORE_DRAWINGS to an existing folder that is only for drawings, and start the server again")
         path = os.path.realpath(os.path.join(self.root, name))
         need(path.startswith(self.root.rstrip(os.sep) + os.sep), f"{name} is outside the drawing folder. Only files inside it can be used")
         need(path.lower().endswith(tuple(endings)), f"{what} {name!r} must end in {' or '.join(endings)}")
