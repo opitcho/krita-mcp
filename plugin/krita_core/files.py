@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The tools `documents`, `open` and `save`. Krita never shows a dialog for them."""
+import os
+from contextlib import contextmanager
+
+from krita import InfoObject, Krita
+
+from . import nodes, paths, store
+from .errors import ToolError
+
+KRA = ".kra"
+
+
+@contextmanager
+def no_dialogs(doc=None):
+    """Batch mode for Krita, and for one drawing, put back afterwards."""
+    app = Krita.instance()
+    before = app.batchmode(), doc and doc.batchmode()
+    app.setBatchmode(True)
+    if doc:
+        doc.setBatchmode(True)
+    try:
+        yield
+    finally:
+        app.setBatchmode(before[0])
+        if doc:
+            doc.setBatchmode(before[1])
+
+
+def documents(session):
+    """The open drawings that are in the drawing folder."""
+    return {"docs": [about(doc) for doc in nodes.open_documents().values()]}
+
+
+def about(doc):
+    path = nodes.path_of(doc)
+    return {"doc": path, "path": path, "width": doc.width(), "height": doc.height(), "fps": doc.framesPerSecond()}
+
+
+def layer_list(doc):
+    """Every layer, folder and mask, from top to bottom, as in Krita's layer list."""
+    return [{"name": name, "type": node.type(), "area": nodes.area(node), "visible": node.visible(),
+             "strokes": len(store.strokes(doc, node))} for name, node in nodes.walk(doc.rootNode())]
+
+
+def open(session, path, width=None, height=None, fps=None):
+    """Open a drawing, or create one when a size is given. A drawing that is open already is reused."""
+    full = paths.inside(path, [KRA, *paths.PICTURES])
+    if fps is not None and (type(fps) is not int or not 1 <= fps <= 120):
+        raise ToolError("fps must be a whole number from 1 to 120.")
+    is_picture = not full.lower().endswith(KRA)
+    target = os.path.splitext(full)[0] + KRA if is_picture else full    # a picture becomes a new drawing beside it
+    doc = nodes.open_documents().get(target)
+    if doc is None:
+        for other in Krita.instance().documents():      # do not take the window away in the middle of a stroke
+            yield from nodes.idle(other)
+        if is_picture and os.path.exists(target):
+            raise ToolError(f"{path} was made into a drawing before. Open {os.path.relpath(target, paths.folder())} instead.")
+        if os.path.exists(full):
+            doc = load(full, path)
+        elif width is None or height is None or is_picture:
+            paths.inside(path, [KRA, *paths.PICTURES], must_exist=True) if is_picture else missing(path, full)
+        else:
+            doc = create(target, width, height, fps or 24)
+        show(doc)
+        if is_picture:
+            doc.setFileName(target)
+            doc.setModified(True)
+        store.remove_lost(doc)
+    yield from nodes.idle(doc)
+    return {**about(doc), "layers": layer_list(doc)}
+
+
+def missing(path, full):
+    try:
+        paths.inside(path, [KRA], must_exist=True)
+    except ToolError as err:
+        raise ToolError(f"{err} To create it, give width and height.", err.closest)
+
+
+def load(full, path):
+    autosave = os.path.join(os.path.dirname(full), f".{os.path.basename(full)}-autosave.kra")
+    if os.path.isfile(autosave) and os.path.getmtime(autosave) > os.path.getmtime(full):
+        name = os.path.relpath(autosave, paths.folder())
+        raise ToolError(f"Krita kept newer work on {path} that was never saved, in {name}. Open {name} and save it as "
+                        f"{path} to continue from it, or let the user open {path} in Krita and choose.", [name])
+    with no_dialogs():
+        doc = Krita.instance().openDocument(full)
+    if doc is None:
+        raise ToolError(f"Krita cannot open {path}. The file may be damaged.")
+    return doc
+
+
+def create(full, width, height, fps):
+    nodes.check_size(width, height)
+    title = os.path.splitext(os.path.basename(full))[0]
+    doc = Krita.instance().createDocument(width, height, title, "RGBA", "U8", "", 300.0)
+    if doc is None:
+        raise ToolError("Krita could not create the drawing.")
+    doc.setFramesPerSecond(fps)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with no_dialogs(doc):
+        if not doc.saveAs(full):
+            doc.close()
+            raise ToolError("Krita could not write the new file. Is the folder writable?")
+    return doc
+
+
+def show(doc):
+    """Give the drawing a tab in a Krita window. From then on Krita owns it."""
+    app = Krita.instance()
+    window = app.activeWindow() or app.openWindow()
+    window.addView(doc)
+
+
+def save(session, doc, path=None):
+    """Save the drawing, or write a copy as .kra or .png. The drawing keeps its own file name."""
+    doc = nodes.document(doc)
+    own = nodes.path_of(doc)
+    full = paths.inside(path, [KRA, ".png"]) if path is not None else own
+    if full == own and not own.lower().endswith(KRA):
+        raise ToolError("This is an open picture, not a .kra file, so its layers and strokes cannot be saved in it. "
+                        "Give a path that ends in .kra.")
+    if full != own and full in nodes.open_documents():
+        raise ToolError(f"{path} is open as another drawing. Choose another name.")
+    yield from nodes.idle(doc)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    paths.keep_previous(full)
+    with no_dialogs(doc):
+        if full == own:
+            done = doc.save()
+        else:
+            settings = InfoObject()
+            if full.lower().endswith(".png"):
+                settings.setProperties({"alpha": True, "compression": 6, "forceSRGB": True, "indexed": False, "interlaced": False})
+            done = doc.exportImage(full, settings)
+    if not done:
+        raise ToolError(f"Krita could not write {os.path.relpath(full, paths.folder())}. The previous version is still there.")
+    return {"path": full}
