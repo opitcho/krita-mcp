@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""File names. Everything an agent names must be inside the drawing folder."""
+import os
+import shutil
+import tempfile
+import time
+
+from .errors import ToolError, nearest
+
+PICTURES = (".png", ".jpg", ".jpeg", ".webp")
+_temp = None
+
+
+def folder():
+    """The drawing folder, from KRITA_CORE_DRAWINGS."""
+    path = os.environ.get("KRITA_CORE_DRAWINGS", "")
+    if not path or not os.path.isdir(path):
+        raise ToolError("Krita was started without a drawing folder. Set KRITA_CORE_DRAWINGS to an existing folder.")
+    return os.path.realpath(path)
+
+
+def is_inside(path):
+    """Is this path in the drawing folder, after following every symlink?"""
+    root = folder()
+    return os.path.realpath(path).startswith(root + os.sep)
+
+
+def inside(path, endings, must_exist=False):
+    """The full path of a file named by an agent. Relative names start from the drawing folder."""
+    if not isinstance(path, str) or not path.strip() or "\0" in path:
+        raise ToolError("A file name must be text and not empty.")
+    root = folder()
+    full = os.path.realpath(os.path.join(root, path))
+    if not full.startswith(root + os.sep):
+        raise ToolError(f"{path} is outside the drawing folder. Only files inside it can be used.")
+    if os.path.isdir(full):
+        raise ToolError(f"{path} is a folder, not a file.")
+    if not full.lower().endswith(tuple(endings)):
+        raise ToolError(f"{path} must end in {' or '.join(endings)}.")
+    if must_exist and not os.path.isfile(full):
+        near = os.path.dirname(full)
+        names = os.listdir(near) if os.path.isdir(near) else []
+        names = [os.path.relpath(os.path.join(near, n), root) for n in names if n.lower().endswith(tuple(endings))]
+        raise ToolError(f"There is no file {path}.", nearest(os.path.relpath(full, root), names))
+    return full
+
+
+def previous(path):
+    """study.kra -> study.previous.kra"""
+    base, ending = os.path.splitext(path)
+    return base + ".previous" + ending
+
+
+def keep_previous(path):
+    """Before `path` is overwritten, copy what is there beside it."""
+    old = previous(path)
+    if os.path.isfile(path):
+        if os.path.islink(old):         # never write through a link that leads somewhere else
+            os.unlink(old)
+        shutil.copy2(path, old)
+
+
+def temporary_png():
+    """A new file name in a folder that only this user can open. The server deletes the files."""
+    global _temp
+    if _temp is None or not os.path.isdir(_temp):
+        _temp = tempfile.mkdtemp(prefix="krita-core-")
+    for name in os.listdir(_temp):      # pictures that nobody fetched
+        old = os.path.join(_temp, name)
+        if time.time() - os.path.getmtime(old) > 3600:
+            os.unlink(old)
+    handle, path = tempfile.mkstemp(suffix=".png", dir=_temp)
+    os.close(handle)
+    return path
