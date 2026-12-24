@@ -6,14 +6,15 @@ How `plan.md` gets built: what the code looks like, in which order it is written
 
 Each has a default. The build uses the default until Oscar answers.
 
-- **Q4. What do the five art studies copy, and how many rounds do they get?** *Default:* Codex generates the five references, you can replace any of them, and each study gets at most three rounds of fixes before you judge it.
-- **Q5. Does the code go on GitHub?** *Default:* no, it stays on this Mac.
+- **Q4. What should the five test drawings show?** Before we build the rest, an agent makes five small pictures with our tools, one per style: pencil portrait, ink, watercolour landscape, oil, and charcoal. Each one copies a reference picture. You put them side by side and say whether they look hand-drawn. *Default:* Codex generates the five reference pictures, and you can replace any of them. Each test drawing gets at most three rounds of fixes before you judge it.
+- **Q5. Should the GitHub repository be private or public?** The code goes on GitHub. A public one shows the plan to everyone, including folder names from this Mac. *Default:* nothing is uploaded until Oscar has answered.
 
 ## Decided
 
 - **Q1, 24 December 2026.** Agents work in their own, separate Krita while we build. Once step 5 has passed, they work in Oscar's Krita window, so that he and the agents can draw together.
 - **Q2, 24 December 2026.** Agents may save files they created without asking. They save Oscar's own files only when he asks. The previous version is always kept.
 - **Q3, 24 December 2026.** After step 5, the new server simply replaces the old one, in one restart of Krita.
+- **Q5, first part, 24 December 2026.** The code goes on GitHub.
 
 ## What was checked on this Mac (24 December 2026)
 
@@ -119,15 +120,15 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 
 **Step 3. Test the art early** (needs 2)
 - 3.1 Five references
-- 3.2 Five studies by an agent that uses only our tools
+- 3.2 Five test drawings by an agent that uses only our tools
 - 3.3 At most three rounds of fixes, in the tools or in notes for the skill
-- **Gate 2:** you judge the five studies.
+- **Gate 2:** you judge the five test drawings.
 
 **Step 4. Brushes** (needs gate 2)
 - 4.1 `core_brush`, checked against five very different brushes
 - 4.2 `brushes` and `make_brush`
 - 4.3 Cards for the 146 active brushes: a script paints them, an agent writes the text, a second agent checks a sample
-- 4.4 The weakest study painted again
+- 4.4 The weakest test drawing painted again
 
 **Step 5. Several agents** (needs 2)
 - 5.1 Two agents in one drawing, a third in another

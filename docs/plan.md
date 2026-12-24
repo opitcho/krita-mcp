@@ -363,10 +363,10 @@ Only frames where something changes are painted. Each frame is a separate reques
 
    *You see:* our stroke next to the same one from Python's `paintLine`, and the result of each test.
 2. **Draw and look.** Build the socket, `open`, `save`, `draw`, `edit`, `strokes`, `undo`, `view` and `krita`. *You see:* an agent paints a named group, looks at it, and changes one stroke. Then it crops and resizes a generated image, puts it in a section, paints over it, and moves and resizes it together with other sections.
-3. **Test the art early.** An agent makes five small studies, only with our tools and the installed brushes: a pencil portrait, an ink drawing with thick and thin lines, a watercolour landscape, an oil study with blended colours, and a charcoal drawing with smudging. *You see:* each study next to its reference, and you judge them. What looks wrong decides what we fix before we go on.
-4. **Brushes.** Build `brushes` and `make_brush`. *You see:* the full example above, a picture card for each of the 146 active brushes, a brush made from a generated picture in your own brush list, and the weakest study of step 3 painted again.
+3. **Test the art early.** An agent makes five small test drawings, only with our tools and the installed brushes: a pencil portrait, an ink drawing with thick and thin lines, a watercolour landscape, an oil study with blended colours, and a charcoal drawing with smudging. *You see:* each test drawing next to its reference, and you judge them. What looks wrong decides what we fix before we go on.
+4. **Brushes.** Build `brushes` and `make_brush`. *You see:* the full example above, a picture card for each of the 146 active brushes, a brush made from a generated picture in your own brush list, and the weakest test drawing of step 3 painted again.
 5. **Several agents.** Test the tools with agents working at the same time. *You see:* two agents painting one file, a third painting another, and the parent finishing a layer that a subagent left.
-6. **Animation.** Build `animate` and video export. *You see:* one clip made with poses, where a hand follows its arm, and one drawn frame by frame. You judge them like the studies.
+6. **Animation.** Build `animate` and video export. *You see:* one clip made with poses, where a hand follows its arm, and one drawn frame by frame. You judge them like the test drawings.
 7. **Skill and final check.** Write the skill from what worked in steps 2 to 6. Then you choose a target picture and a target clip. A fresh agent gets only the server and the skill. *You see:* target and result side by side, with the full list of calls. If it falls short, we fix the tool or skill responsible and run it again with another fresh agent.
 
 ## Later, not in the first version
