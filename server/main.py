@@ -4,7 +4,7 @@
 It uses only the MCP standard. The tools are in tools.py; this file connects them to MCP, writes the log, answers
 within 45 seconds, and offers the skill and the drawings as resources.
 
-Settings: KRITA_CORE_DRAWINGS is the drawing folder (default: the current folder). KRITA_CORE_SOCKET, KRITA_CORE_OPEN
+Settings: the drawing folder is KRITA_CORE_DRAWINGS, or "drawings" in config.json (see common/config.py). KRITA_CORE_SOCKET, KRITA_CORE_OPEN
 (a command that opens Krita) and KRITA_CORE_FFMPEG are only needed for a Krita in an unusual place.
 """
 import asyncio
@@ -28,6 +28,8 @@ from mcp.server.stdio import stdio_server
 from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, ResourceUpdated
 from mcp.shared.exceptions import MCPError
 from pydantic import ValidationError
+
+from common import config
 
 from . import checks, pictures
 from .link import KritaError, Link
@@ -289,7 +291,7 @@ def mime(path):
 
 def main():
     logging.basicConfig(stream=sys.stderr, level=logging.WARNING)      # standard output belongs to MCP
-    asyncio.run(App(os.environ.get("KRITA_CORE_DRAWINGS") or os.getcwd()).serve())
+    asyncio.run(App(config.drawings() or "/").serve())
 
 
 if __name__ == "__main__":

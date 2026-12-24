@@ -521,14 +521,14 @@ class Tools:
                                       {"on": "layer:left/shade", "do": "setOpacity", "args": [180]}])
         A reference on its own layer: {"on": "doc", "do": "createFileLayer", "args": ["reference", "images/sketch.png", "None"]}
           and then {"on": "layer:/", "do": "addChildNode", "args": ["$0", null]}.
-        on: "doc", "layer:<name>" ("layer:/" is the whole drawing), or "$0" for the result of the first call, "$1" for the second.
+        on: "doc", "krita" (makes a filter, settings or a selection), "layer:<name>" ("layer:/" is the whole drawing), or "$0" for the result of the first call, "$1" for the second.
         Only listed functions are allowed: the skill page krita-methods.md has them. A refusal names the closest ones.
         File names start from the drawing folder. Returns each result."""
         need(isinstance(calls, list) and calls, "calls must be a list of {\"on\": ..., \"do\": ..., \"args\": [...]}")
         for i, call in enumerate(calls):
             where = f"calls[{i}]"
             checks.known(call, ("on", "do", "args"), where)
-            need(isinstance(call.get("on"), str) and re.match(r"doc$|layer:.|\$\d+$", call["on"]), f"{where}: on must be \"doc\", \"layer:<name>\" or \"$0\"")
+            need(isinstance(call.get("on"), str) and re.match(r"doc$|krita$|layer:.|\$\d+$", call["on"]), f"{where}: on must be \"doc\", \"krita\", \"layer:<name>\" or \"$0\"")
             need(isinstance(call.get("do"), str), f"{where}: do must be the name of a function")
             need(isinstance(call.get("args", []), list), f"{where}: args must be a list")
             for text in texts(call.get("args", [])):

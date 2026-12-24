@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The tools `brushes` and `make_brush`, and finding the brush of a stroke.
+
+A brush that agents make has a version in its name: `soft graphite@2`. The name alone means the newest
+version. Strokes keep the full name. A brush that came with Krita has no version. Every brush that is
+used is also kept in the .kra, so the file can be changed on a computer that does not have it.
+"""
+import math
+import re
+
+from . import assets, loader, nodes, paths, pictures, store
+from .common import strokes as st
+from .errors import ToolError, nearest
+
+_in_parts = {}              # name -> can a part of a layer be painted again alone?
+SHEET = (1000, 640)
+
+
+def every():
+    from krita import Krita
+    return Krita.instance().resources("preset")
+
+
+def find(doc, name):
+    """The full name of a brush in Krita. A brush that only the drawing has is added to Krita."""
+    if not isinstance(name, str) or not name:
+        raise ToolError("the name of a brush must be text")
+    known = _known()
+    for one in (name, name.replace(" ", "_"), name.replace("_", " ")):
+        if one in known:
+            return one
+    versions = [int(one[len(name) + 1:]) for one in known if one.startswith(name + "@") and one[len(name) + 1:].isdigit()]
+    if versions:
+        return f"{name}@{max(versions)}"
+    data = store.read(doc, st.brush_key(name))
+    if data is None:
+        raise ToolError(f"There is no brush {name}.", nearest(name, known))
+    loader.call("core_brush_file", {"name": name, "action": "load", "path": assets.temporary(data)})
+    forget_names()
+    return name
+
+
+_names = None
+
+
+def _known():
+    """All names. Krita needs some milliseconds for the list, so it is read once for many strokes."""
+    global _names
+    if _names is None:
+        _names = set(every())
+    return _names
+
+
+def forget_names():
+    global _names
+    _names = None
+
+
+def keep(doc, name):
+    """Put a copy of this brush in the drawing, once."""
+    if store.read(doc, st.brush_key(name)) is None:
+        path = assets.temporary(name.encode())
+        loader.call("core_brush_file", {"name": name, "action": "save", "path": path})
+        with open(path, "rb") as f:
+            store.write(doc, st.brush_key(name), f.read())
+
+
+def repaints_in_parts(name):
+    """Not when the brush picks up colour from around it, when its marks land far from the line, or when we are not sure."""
+    from krita import Preset
+    if name not in _in_parts:
+        xml = Preset(every()[name]).toXML()
+        engine = re.search(r'paintopid="(\w+)"', xml)
+        other = re.search(r'name="(?:PressureScatter|MaskingBrush/Enabled|MergedPaint)"[^>]*>\s*(?:<!\[CDATA\[)?true', xml)
+        _in_parts[name] = bool(engine) and engine[1] == "paintbrush" and not other
+    return _in_parts[name]
+
+
+# ---- the tools ----
+
+def brushes(session, search=None, name=None):
+    return loader.call("core_presets", {"name": name} if name else {"search": search or ""})
+
+
+def make_brush(session, name, base, tip=None, tip_is=None, texture=None, settings=None):
+    """Make a brush, and paint a test sheet with it."""
+    if tip is not None:
+        if not isinstance(tip, list) or not tip:
+            raise ToolError("tip must be a list of pictures.")
+        if tip_is not in ("ink", "height"):
+            raise ToolError('tip needs tip_is: "ink" or "height".')
+    asked = {"name": name, "base": base, "tip": [paths.picture_file(one) for one in tip] if tip else None, "tip_is": tip_is,
+             "texture": paths.picture_file(texture) if texture else None, "settings": settings or {}}
+    made = loader.call("core_brush", asked)
+    forget_names()
+    size = loader.call("core_presets", {"name": made["name"]})["brush"]["settings"].get("size", 20)
+    try:
+        sheet = yield from test_sheet(made["name"], size)
+    except ToolError as err:
+        raise ToolError(f"The brush {made['name']} was made, but its test sheet could not be painted: {err}")
+    return {**made, "png": sheet}
+
+
+def test_sheet(name, size):
+    """A generator: light, medium and firm strokes, tilt, hatching, a crossing in another colour and one long stroke."""
+    from krita import Krita
+    width, height = SHEET
+    doc = Krita.instance().createDocument(width, height, "test sheet", "RGBA", "U8", "", 300.0)
+    try:
+        doc.setAutosave(False)
+        node = doc.createNode("sheet", "paintlayer")
+        doc.rootNode().addChildNode(node, None)
+        yield from nodes.idle(doc)
+        items = [{"kind": "stroke", "preset": name, "size": min(size, 90) * part, "color": color, "opacity": 1, "erase": False,
+                  "seed": number + 1, "pens": pens} for number, (part, color, pens) in enumerate(_test_strokes(width))]
+        yield from loader.paint([{"doc": nodes.layer_id(doc.rootNode()), "layer": nodes.layer_id(node), "frame": 0, "clear": True,
+                                  "inside": None, "items": items}])
+        yield from nodes.idle(doc)
+        doc.refreshProjection()
+        return pictures.write_png(doc.projection(0, 0, width, height), None)[0]
+    finally:
+        doc.setModified(False)
+        doc.close()
+
+
+def _test_strokes(width):
+    """(part of the size, colour, pens) for every stroke of the test sheet."""
+    dark, warm = "#2b2b2b", "#b8452a"
+
+    def line(x0, y0, x1, y1, pressure, tilt=0, wave=0):
+        n = max(2, int(math.dist((x0, y0), (x1, y1)) / 2))
+        return [[x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n + wave * math.sin(6.3 * i / n),
+                 pressure(i / n) if callable(pressure) else pressure, tilt, 0, i * 8] for i in range(n + 1)]
+    third = width / 3
+    for i, pressure in enumerate((0.25, 0.55, 1)):
+        yield 1, dark, line(50 + i * third, 60, third - 40 + i * third, 60, pressure, wave=12)
+    yield 1, dark, line(50, 170, 470, 170, lambda at: math.sin(math.pi * at))
+    yield 1, dark, line(540, 170, 940, 170, 0.6, tilt=50)
+    for i in range(9):
+        yield 0.5, dark, line(60 + i * 22, 360, 150 + i * 22, 260, 0.6)
+    for i in range(6):
+        yield 1, dark, line(420, 260 + i * 20, 640, 260 + i * 20, 0.8)
+    yield 1, dark, line(720, 270, 940, 270, 0.9)
+    yield 1, warm, line(830, 240, 830, 400, 0.9)
+    yield 1, dark, line(50, 520, width - 50, 520, 0.8)

@@ -131,7 +131,7 @@ def test_brush_pictures():
     ramp.paste((90, 90, 90, 255), (10, 0, 20, 10))
     ramp.paste((255, 255, 255, 255), (20, 0, 30, 10))
     height = pic.tip(ramp, "height")
-    assert [height.getpixel((x, 5)) for x in (5, 15, 25)] == [(0, 0, 0, 0), (90, 90, 90, 255), (255, 255, 255, 255)]
+    assert [height.getpixel((x, 5)) for x in (5, 15, 25)] == [(0, 0, 0, 0), (90, 90, 90, 27), (255, 255, 255, 255)]      # furrows cover less
     with pytest.raises(ValueError, match="all black"):
         pic.tip(Image.new("RGBA", (10, 10), "black"), "height")
 

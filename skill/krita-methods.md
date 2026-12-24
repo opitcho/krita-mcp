@@ -8,72 +8,246 @@ krita(doc="study.kra", calls=[
     {"on": "layer:left/shade", "do": "setOpacity", "args": [180]}])
 ```
 
-- `on` is `"doc"`, a layer such as `"layer:left/shade"` (`"layer:/"` is the root), or the result of an earlier call, `"$0"`, `"$1"` and so on.
+- `on` is `"doc"`, `"krita"` to make a filter, settings or a selection, a layer such as `"layer:left/shade"` (`"layer:/"` is the root), or the result of an earlier call, `"$0"`, `"$1"` and so on.
 - `do` is a method from the lists below, `args` its arguments in order. `null` means none.
 - A method that is not allowed is refused, with the closest allowed names. File names start from the drawing folder.
-- If a call changes pixels, `undo` takes it back.
+- `undo` does not take these calls back. Ctrl+Z in Krita does for added, removed and changed layers, but not for opacity, blend mode or names: set the old value again.
 
-**Status:** these lists were read from the source of Krita 5.3.5. The plugin's own list of allowed methods is not written yet. When it is, this page must be generated from it, so that both are the same.
+## Methods
 
-## The document (`"on": "doc"`)
+"$0" is also how an object is passed on: a filter, settings or a selection made with `"on": "krita"`. `null` for a selection means everything. A new layer or mask is not in the drawing until `addChildNode` puts it there. A `?` marks an argument that can be left out.
 
-| Methods | What they do |
+<!-- methods: start, written by tools/krita_methods.py -->
+### Making objects (`"on": "krita"`)
+
+| Method | What it does |
 |---|---|
-| `width`, `height`, `bounds`, `resolution`, `colorModel`, `colorDepth`, `colorProfile` | return facts about the drawing |
-| `topLevelNodes`, `rootNode`, `nodeByName(name)` | find layers |
-| `createNode(name, type)` | make a layer or mask. Types: `paintlayer`, `grouplayer`, `filelayer`, `filterlayer`, `filllayer`, `clonelayer`, `vectorlayer`, `transparencymask`, `filtermask`, `transformmask`, `selectionmask` |
-| `createGroupLayer(name)`, `createVectorLayer(name)`, `createCloneLayer(name, layer)` | make one of these layers |
-| `createFileLayer(name, file, scaling, filter)` | make a layer that shows a picture file. `scaling`: `None`, `ImageToSize` or `ImageToPPI` |
-| `createFilterLayer(name, filter, selection)`, `createFillLayer(name, generator, settings, selection)` | make a layer that filters what is below, or fills itself |
-| `createTransparencyMask(name)`, `createFilterMask(name, filter, selection)`, `createTransformMask(name)`, `createSelectionMask(name)`, `createColorizeMask(name)` | make a mask |
-| `selection`, `setSelection(selection)` | read or set the selection |
-| `backgroundColor`, `setBackgroundColor(color)` | read or set the paper colour |
-| `crop(x, y, w, h)`, `resizeImage(x, y, w, h)`, `scaleImage(w, h, xres, yres, strategy)`, `rotateImage(radians)`, `shearImage(x, y)`, `flatten()` | change the whole drawing, for everybody who works on it |
-| `framesPerSecond`, `setFramesPerSecond(fps)`, `animationLength`, `setFullClipRangeStartTime(frame)`, `setFullClipRangeEndTime(frame)`, `setPlayBackRange(first, last)` | read or set the length and speed of an animation |
-| `audioTracks`, `setAudioTracks(files)`, `audioLevel`, `setAudioLevel(level)` | sound |
-| `refreshProjection()` | make Krita show the result |
+| `filter(name, settings?)` | a filter; settings that are left out keep their defaults |
+| `InfoObject(values?)` | settings for createFillLayer, such as {"color": "#ff0000"} |
+| `Selection(x?, y?, width?, height?)` | a selection of this area, or an empty one |
 
-A new layer or mask is not in the drawing until `addChildNode` puts it there.
+### The drawing (`"on": "doc"`)
 
-## A layer or mask (`"on": "layer:..."`)
-
-| Methods | What they do |
+| Method | What it does |
 |---|---|
-| `name`, `type`, `bounds`, `position`, `index`, `parentNode`, `childNodes`, `findChildNodes(name, recursive, partial)` | return facts |
-| `opacity`, `setOpacity(0 to 255)` | opacity of the whole layer |
-| `blendingMode`, `setBlendingMode(mode)` | how it mixes with the layers below |
-| `visible`, `setVisible(yes)`, `locked`, `setLocked(yes)` | hide, lock |
-| `alphaLocked`, `setAlphaLocked(yes)` | paint only where there is paint already |
-| `inheritAlpha`, `setInheritAlpha(yes)` | show the layer only where the layers below it in the same folder have paint |
-| `setName(name)`, `setColorLabel(number)`, `setCollapsed(yes)` | how it looks in the layer list |
-| `addChildNode(layer, above)`, `removeChildNode(layer)`, `remove()`, `duplicate()`, `mergeDown()` | add, order, remove, copy, merge |
-| `move(x, y)`, `rotateNode(radians)`, `scaleNode(origin, w, h, strategy)`, `shearNode(x, y)`, `cropNode(x, y, w, h)` | change the pixels. The stored strokes no longer match them afterwards; `edit` changes the strokes too |
-| `layerStyleToAsl()`, `setLayerStyleFromAsl(text)` | layer styles, such as a shadow |
-| `animated`, `enableAnimation()`, `hasKeyframeAtTime(frame)` | animation |
+| `width()` | width in pixels |
+| `height()` | height in pixels |
+| `bounds()` | the area of the canvas |
+| `resolution()` | pixels per inch |
+| `colorModel()` | such as RGBA |
+| `colorDepth()` | such as U8 |
+| `colorProfile()` | name of the colour profile |
+| `backgroundColor()` | colour behind all layers |
+| `rootNode()` | the folder that holds everything |
+| `topLevelNodes()` | layers that are in no folder |
+| `selection()` | the current selection, or null |
+| `framesPerSecond()` | frame rate |
+| `currentTime()` | the frame that is shown |
+| `animationLength()` | number of frames |
+| `playBackStartTime()` | first frame of playback |
+| `playBackEndTime()` | last frame of playback |
+| `audioLevel()` | volume, 0 to 1 |
+| `createNode(name, type)` | a new layer; add it with addChildNode. `type` is paintlayer, grouplayer. |
+| `createGroupLayer(name)` | a new folder |
+| `createFileLayer(name, picture, size)` | a layer that shows a picture file. `size` is None, ToImageSize, ToImagePPI. |
+| `createVectorLayer(name)` | a new vector layer, for shapes and text |
+| `createCloneLayer(name, source)` | a layer that repeats another one |
+| `createFilterLayer(name, filter, where)` | changes everything below it |
+| `createFillLayer(name, generator, settings, where)` | a filled layer. `generator` is color, gradient, pattern, multigridpatterngenerator, screentone, simplex_noise. |
+| `createFilterMask(name, filter, where)` | changes the one layer it is added to |
+| `createTransparencyMask(name)` | hides parts of a layer |
+| `createSelectionMask(name)` | a selection kept as a mask |
+| `createTransformMask(name)` | moves or bends a layer without changing its pixels |
+| `setSelection(selection)` | select an area, or null for everything |
+| `setBackgroundColor(color)` | colour behind all layers |
+| `resizeImage(x, y, width, height)` | change the canvas, not the paint |
+| `scaleImage(width, height, xres, yres, method)` | scale everything |
+| `crop(x, y, width, height)` | cut the drawing to an area |
+| `rotateImage(radians)` | turn everything |
+| `shearImage(x, y)` | slant everything |
+| `flatten()` | merge all layers into one |
+| `setColorSpace(model, depth, profile)` | convert the drawing |
+| `setFramesPerSecond(fps)` | frame rate |
+| `setCurrentTime(frame)` | show another frame |
+| `setPlayBackRange(first, last)` | the part that is played |
+| `setFullClipRangeStartTime(frame)` | first frame of the clip |
+| `setFullClipRangeEndTime(frame)` | last frame of the clip |
+| `setAudioTracks(files)` | sound for the animation |
+| `setAudioLevel(level)` | volume, 0 to 1 |
+| `refreshProjection()` | compute the picture again |
 
-Some kinds have more:
+### Every layer and mask
 
-| Kind | Methods |
+| Method | What it does |
 |---|---|
-| folder | `passThroughMode`, `setPassThroughMode(yes)` |
-| file layer | `path`, `setProperties(file, scaling, filter)`, `resetCache()` |
-| filter layer, filter mask | `filter`, `setFilter(filter)` |
-| fill layer | `generatorName`, `setGenerator(name, settings)` |
-| clone layer | `sourceNode`, `setSourceNode(layer)` |
-| transparency mask, selection mask | `selection`, `setSelection(selection)` |
-| transform mask | `toXML()`, `fromXML(text)` |
-| colorize mask | `setEdgeDetectionSize(size)`, `setUseEdgeDetection(yes)`, `setCleanUpAmount(amount)`, `setLimitToDeviceBounds(yes)`, `setShowOutput(yes)`, `updateMask(force)` |
-| vector layer | `shapes`, `addShapesFromSvg(svg)`, `toSvg()`, `shapeAtPosition(point)`, `createGroupShape(name, shapes)`, `setAntialiased(yes)` |
+| `name()` | the layer's own name, without its folders |
+| `type()` | such as paintlayer or filtermask |
+| `bounds()` | the area it covers |
+| `position()` | its offset |
+| `index()` | its place in its folder, 0 is the lowest |
+| `visible()` | is it shown |
+| `locked()` | is it locked |
+| `opacity()` | 0 to 255 |
+| `blendingMode()` | how it mixes with what is below |
+| `colorLabel()` | colour label in the layer list |
+| `animated()` | has it frames |
+| `hasKeyframeAtTime(frame)` | is there a drawing at this frame |
+| `parentNode()` | the folder it is in |
+| `childNodes()` | what is in it, lowest first |
+| `setName(name)` | rename; its stored strokes follow |
+| `setVisible(on)` | show or hide |
+| `setLocked(on)` | lock or unlock |
+| `setOpacity(value)` | 0 to 255 |
+| `setBlendingMode(mode)` | such as normal, multiply, screen, overlay |
+| `setColorLabel(label)` | 0 to 8 |
+| `setCollapsed(on)` | fold it in the layer list |
+| `move(x, y)` | set its offset |
+| `duplicate()` | a copy; add it with addChildNode |
+| `remove()` | take it out of the drawing |
+| `addChildNode(child, above)` | put a layer or mask in it, above another one or null for the top |
 
-A shape on a vector layer has `name`, `setName`, `type`, `position`, `setPosition`, `boundingBox`, `zIndex`, `setZIndex`, `setVisible`, `toSvg` and `remove`. Text goes in as SVG `<text>` through `addShapesFromSvg`.
+### Layers, not masks
 
-## Selections
+| Method | What it does |
+|---|---|
+| `alphaLocked()` | is transparency locked |
+| `inheritAlpha()` | does it follow the shape of the layers below |
+| `setAlphaLocked(on)` | paint only where there is paint |
+| `setInheritAlpha(on)` | show only where the layers below have paint |
+| `layerStyleToAsl()` | layer style as text |
+| `setLayerStyleFromAsl(style)` | layer style such as a shadow, as text |
+| `enableAnimation()` | let it have frames |
+| `mergeDown()` | merge it with the layer below; stored strokes of both are lost |
+| `scaleNode(origin, width, height, method)` | scale its pixels |
+| `rotateNode(radians)` | turn its pixels |
+| `cropNode(x, y, width, height)` | cut its pixels to an area |
+| `shearNode(x, y)` | slant its pixels |
+| `setColorSpace(model, depth, profile)` | convert the layer |
 
-`select(x, y, w, h, value)`, `selectAll(layer, value)`, `clear()`, `invert()`, `move(x, y)`, `resize(w, h)`, `grow(x, y)`, `shrink(x, y, edge_lock)`, `border(x, y)`, `feather(radius)`, `smooth()`, `erode()`, `dilate()`, `contract(value)`, `add(selection)`, `subtract(selection)`, `intersect(selection)`, `symmetricdifference(selection)`, `replace(selection)`, `duplicate()`, `cut(layer)`, `copy(layer)`, `paste(layer, x, y)`. A value goes from 0, not selected, to 255, fully selected.
+### Folders
+
+| Method | What it does |
+|---|---|
+| `passThroughMode()` | do its layers mix with what is below the folder |
+| `setPassThroughMode(on)` | let its layers mix with what is below the folder |
+
+### File layers
+
+| Method | What it does |
+|---|---|
+| `path()` | its picture file |
+| `scalingMethod()` | how the picture is scaled |
+| `setProperties(picture, size, method)` | show another picture. `size` is None, ToImageSize, ToImagePPI. |
+| `resetCache()` | read the picture file again |
+
+### Clone layers
+
+| Method | What it does |
+|---|---|
+| `sourceNode()` | the layer it repeats |
+
+### Fill layers
+
+| Method | What it does |
+|---|---|
+| `generatorName()` | what fills it |
+| `filterConfig()` | its settings |
+
+### Filter layers
+
+| Method | What it does |
+|---|---|
+| `filter()` | its filter and settings |
+| `setFilter(filter)` | use another filter |
+
+### Filter masks
+
+| Method | What it does |
+|---|---|
+| `filter()` | its filter and settings |
+| `setFilter(filter)` | use another filter |
+
+### Selection masks
+
+| Method | What it does |
+|---|---|
+| `selection()` | its selection |
+| `setSelection(selection)` | use another selection |
+
+### Transparency masks
+
+| Method | What it does |
+|---|---|
+| `selection()` | what it shows |
+| `setSelection(selection)` | show only this part |
+
+### Transform masks
+
+| Method | What it does |
+|---|---|
+| `toXML()` | its settings as text |
+| `fromXML(settings)` | its settings, in the form that toXML gives |
+
+### Vector layers
+
+| Method | What it does |
+|---|---|
+| `shapes()` | its shapes |
+| `toSvg()` | everything in it as SVG |
+| `addShapesFromSvg(svg)` | add shapes or text |
+| `setAntialiased(on)` | smooth edges |
+
+### Selections
+
+| Method | What it does |
+|---|---|
+| `x()` | left edge |
+| `y()` | top edge |
+| `width()` | width |
+| `height()` | height |
+| `duplicate()` | a copy |
+| `select(x, y, width, height, value)` | 255 selects an area, 0 removes it |
+| `selectAll(layer, value)` | select what a layer covers |
+| `add(other)` | join |
+| `subtract(other)` | take away |
+| `intersect(other)` | keep what both have |
+| `invert()` | swap inside and outside |
+| `feather(radius)` | soften the edge |
+| `grow(x, y)` | make it larger |
+| `shrink(x, y, edges)` | make it smaller |
+| `border(x, y)` | only the edge |
+| `smooth()` | round it |
+| `move(x, y)` | move its corner to this point |
+
+### Filters
+
+| Method | What it does |
+|---|---|
+| `name()` | its name |
+| `configuration()` | its settings; change them with setProperty |
+
+### Settings
+
+| Method | What it does |
+|---|---|
+| `properties()` | all settings with their values |
+| `setProperty(name, value)` | change one setting |
+
+### Shapes
+
+| Method | What it does |
+|---|---|
+| `name()` | its name |
+| `type()` | its type |
+| `boundingBox()` | the area it covers, in points |
+| `visible()` | is it shown |
+| `zIndex()` | its place in the stack |
+| `toSvg()` | as SVG |
+<!-- methods: end -->
 
 ## Filters
 
-A filter has `name`, `configuration`, `setConfiguration(settings)` and `apply(layer, x, y, w, h)`. Its settings have `properties` and `setProperty(name, value)`.
+`{"on": "krita", "do": "filter", "args": ["gaussian blur", {"horizRadius": 7}]}` makes a filter for `createFilterMask`, `createFilterLayer` or `setFilter`. A wrong setting is refused with the names that exist, and `configuration` on the filter returns all of them.
 
 | Group | Names |
 |---|---|
@@ -82,8 +256,6 @@ A filter has `name`, `configuration`, `setConfiguration(settings)` and `apply(la
 | Texture and effect | `edge detection`, `emboss`, `halftone`, `noise`, `oilpaint`, `pixelize`, `raindrops`, `randompick`, `roundcorners`, `smalltiles`, `wave` |
 | Clean up | `gaussiannoisereducer`, `waveletnoisereducer`, `maximize`, `minimize`, `propagatecolors`, `resettransparent` |
 | For 3D programs | `height to normal`, `normalize`, `phongbumpmap` |
-
-**To be checked in the test Krita:** the names against `Krita.filters()`, and the settings of each filter.
 
 ## Blend modes
 
@@ -106,4 +278,21 @@ krita(doc="study.kra", calls=[
     {"on": "layer:/", "do": "addChildNode", "args": ["$0", null]}])
 ```
 
-**To be written and tried in the test Krita:** making white transparent, adding a mask, putting a filter on a layer, writing text. The first three need a way for a call to make a new filter, settings or selection object. The plan does not say yet how.
+Blur the left half of a layer. The mask can be changed or removed later, and the paint stays:
+
+```python
+krita(doc="study.kra", calls=[
+    {"on": "krita", "do": "filter", "args": ["gaussian blur", {"horizRadius": 7, "vertRadius": 7}]},
+    {"on": "krita", "do": "Selection", "args": [0, 0, 1200, 1600]},
+    {"on": "doc", "do": "createFilterMask", "args": ["soft", "$0", "$1"]},
+    {"on": "layer:left/shade", "do": "addChildNode", "args": ["$2", null]}])
+```
+
+Write text:
+
+```python
+krita(doc="study.kra", calls=[
+    {"on": "doc", "do": "createVectorLayer", "args": ["words"]},
+    {"on": "layer:/", "do": "addChildNode", "args": ["$0", null]},
+    {"on": "$0", "do": "addShapesFromSvg", "args": ["<svg xmlns='http://www.w3.org/2000/svg'><text x='50' y='80' font-size='24'>hello</text></svg>"]}])
+```

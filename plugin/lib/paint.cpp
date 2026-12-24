@@ -9,6 +9,7 @@
 #include <QPainterPath>
 #include <QtMath>
 #include <QRandomGenerator>
+#include <QSharedPointer>
 #include <cstring>
 #include <random>
 #include <type_traits>
@@ -41,6 +42,13 @@
 
 namespace {
 
+// A stroke that is ready to be painted.
+struct Prepared {
+    KisStrokeStrategy *strategy = nullptr;
+    QVector<KisPaintInformation> pens;
+    ~Prepared() { delete strategy; }        // only if it was never started; Krita deletes the others
+};
+
 struct Job {
     QString doc, layer;
     int frame = 0;
@@ -49,7 +57,9 @@ struct Job {
     KisImageSP hidden;
     KisPaintLayerSP copy;
     KisSelectionSP inside;     // null: paint everywhere
+    QMap<QString, KisSelectionSP> masks;    // masks of single items, by path
     QRect only;                // empty: the whole layer. Otherwise only this area changes
+    QVector<QSharedPointer<Prepared>> prepared;     // one for each item, null for fills and pictures
     int next = 0;              // the first item that was not handed to Krita yet
 };
 
@@ -107,7 +117,32 @@ KisPaintOpPresetSP presetNamed(const QString &name)
     return cache.value(name)->clone().dynamicCast<KisPaintOpPreset>();
 }
 
-void paintStroke(Job &job, const QJsonObject &s)
+// Dark means paint.
+KisSelectionSP readMask(const QString &path, KisImageSP image)
+{
+    QImage mask = QImage(path).convertToFormat(QImage::Format_Grayscale8);
+    need(!mask.isNull(), "the mask cannot be read");
+    need(mask.size() == image->size(), "the mask must have the size of the document");
+    mask.invertPixels();
+    KisSelectionSP selection = new KisSelection();
+    for (int y = 0; y < mask.height(); ++y)
+        selection->pixelSelection()->writeBytes(mask.constScanLine(y), 0, y, mask.width(), 1);
+    selection->updateProjection();
+    return selection;
+}
+
+// An item can have a mask of its own, because the strokes of a layer were painted in different calls.
+KisSelectionSP maskFor(Job &job, const QJsonObject &item)
+{
+    const QString path = item["inside"].toString();
+    if (path.isEmpty()) return job.inside;
+    if (!job.masks.contains(path)) job.masks[path] = readMask(path, job.hidden);
+    return job.masks[path];
+}
+
+// Making a stroke takes numbers from the shared random generator, and so does painting one. So all strokes
+// of a job are made before the first one is painted. Otherwise the two would mix, in a new way each time.
+QSharedPointer<Prepared> prepareStroke(Job &job, const QJsonObject &s)
 {
     KisPaintOpPresetSP preset = presetNamed(s["preset"].toString());
     preset->settings()->setPaintOpSize(s["size"].toDouble());
@@ -124,7 +159,7 @@ void paintStroke(Job &job, const QJsonObject &s)
 
     KisResourcesSnapshotSP resources = new KisResourcesSnapshot(job.hidden, job.copy, &provider, nullptr, {job.copy}, preset);
 
-    if (job.inside) resources->setSelectionOverride(job.inside);
+    if (KisSelectionSP mask = maskFor(job, s)) resources->setSelectionOverride(mask);
 
     QVector<KisPaintInformation> pens;
     for (const auto &v : s["pens"].toArray()) {
@@ -139,9 +174,17 @@ void paintStroke(Job &job, const QJsonObject &s)
     for (const auto &p : pens)
         if (p.pos() != pens[0].pos()) { direction = KisAlgebra2D::directionBetweenPoints(pens[0].pos(), p.pos(), 0); break; }
     const KisDistanceInformation startsHere(pens[0].pos(), direction);
-    auto *strategy = new SeededStroke(quint32(s["seed"].toDouble()), resources, startsHere);
+    QSharedPointer<Prepared> stroke(new Prepared);
+    stroke->pens = pens;
+    stroke->strategy = new SeededStroke(quint32(s["seed"].toDouble()), resources, startsHere);
+    return stroke;
+}
 
-    KisStrokeId id = job.hidden->startStroke(strategy);
+void paintStroke(Job &job, Prepared &stroke)
+{
+    const QVector<KisPaintInformation> &pens = stroke.pens;
+    KisStrokeId id = job.hidden->startStroke(stroke.strategy);
+    stroke.strategy = nullptr;                           // it belongs to Krita now
     if (pens.size() == 1) job.hidden->addJob(id, new FreehandStrokeStrategy::Data(0, pens[0]));
     for (int i = 1; i < pens.size(); ++i)
         job.hidden->addJob(id, new FreehandStrokeStrategy::Data(0, pens[i - 1], pens[i]));
@@ -156,7 +199,7 @@ void stamp(Job &job, KisPaintDeviceSP from, const QJsonObject &o)
     const QRect area = from->exactBounds() & job.hidden->bounds();
     if (area.isEmpty()) return;
     KisPainter painter(job.copy->paintDevice());
-    if (job.inside) painter.setSelection(job.inside);
+    if (KisSelectionSP mask = maskFor(job, o)) painter.setSelection(mask);
     painter.setOpacityF(o["opacity"].toDouble(1));
     painter.setCompositeOpId(o["blend"].toString("normal"));
     painter.bitBlt(area.topLeft(), from, area);
@@ -224,11 +267,16 @@ bool feed(Job &job)
     const QJsonArray items = job.json["items"].toArray();
     QElapsedTimer clock;
     clock.start();
+    while (job.prepared.size() < items.size()) {
+        if (clock.elapsed() >= 12) return false;
+        const QJsonObject o = items[job.prepared.size()].toObject();
+        job.prepared << (o["kind"].toString() == "stroke" ? prepareStroke(job, o) : QSharedPointer<Prepared>());
+    }
     while (job.next < items.size() && clock.elapsed() < 12) {
         const QJsonObject o = items[job.next].toObject();
         const QString kind = o["kind"].toString();
         if (kind == "stroke") {
-            paintStroke(job, o);
+            paintStroke(job, *job.prepared[job.next]);
         } else {
             if (!job.hidden->isIdle()) return false;
             if (kind == "fill") paintFill(job, o);
@@ -238,20 +286,6 @@ bool feed(Job &job)
         ++job.next;
     }
     return job.next == items.size() && job.hidden->isIdle();
-}
-
-// Dark means paint.
-KisSelectionSP readMask(const QString &path, KisImageSP image)
-{
-    QImage mask = QImage(path).convertToFormat(QImage::Format_Grayscale8);
-    need(!mask.isNull(), "the mask cannot be read");
-    need(mask.size() == image->size(), "the mask must have the size of the document");
-    mask.invertPixels();
-    KisSelectionSP selection = new KisSelection();
-    for (int y = 0; y < mask.height(); ++y)
-        selection->pixelSelection()->writeBytes(mask.constScanLine(y), 0, y, mask.width(), 1);
-    selection->updateProjection();
-    return selection;
 }
 
 // Some smudge brushes also pick up the colours of other layers.
@@ -300,6 +334,7 @@ void start(Job &job)
     }
     job.seen = real->sequenceNumber();
     job.next = 0;
+    job.prepared.clear();
     job.hidden = new KisImage(nullptr, image->width(), image->height(), image->colorSpace(), "krita-mcp hidden");
     // Krita renders brush marks on several threads, and animated tips take random numbers while they
     // are rendered. With one thread the order is fixed, so the same strokes always give the same pixels.
@@ -354,13 +389,14 @@ CORE_API char *core_place(const char *text)
     char *out = guarded([&]() -> QJsonObject {
         sweep();
         need(!ids.isEmpty(), "no job was named");
-        bool ready = true;
         for (int id : ids) {
             need(jobs.contains(id), "there is no such job");
             need(jobs[id].doc == jobs[ids[0]].doc, "the jobs belong to different documents");
-            ready = feed(jobs[id]) && ready;
         }
-        if (!ready) return {{"done", false}};
+        // One job after the other, also after a cancelled one, because they share the random generator.
+        if (!stopped.isEmpty()) return {{"done", false}};
+        for (int id : ids)
+            if (!feed(jobs[id])) return {{"done", false}};
 
         KisImageSP image = imageOf(jobs[ids[0]].doc);
         if (!image->tryBarrierLock()) return {{"done", false}, {"busy", true}};          // the user is drawing
