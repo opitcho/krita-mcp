@@ -2,9 +2,9 @@
 
 Can agents draw well with these tools? We test it by reproducing pictures in very different styles, and by giving agents ordinary drawing tasks.
 
-## A. Reproduce a picture nobody knows
+## A. Synthetic: reproduce a picture nobody knows
 
-Codex makes eight pictures from the detailed prompts in `evaluation-prompts.md`. We do not use well-known works: a model has seen those many times and could draw them from memory instead of looking. The drawing agent sees the picture and gets only our tools. It never sees the prompt, and may not place the picture in the drawing.
+Codex makes eight pictures from the detailed prompts in `evaluation-prompts.md`. No model has seen them before, so an agent has to look. The drawing agent sees the picture and gets only our tools. It never sees the prompt, and may not place the picture in the drawing.
 
 | Id | Picture | Style | What it tests |
 |---|---|---|---|
@@ -16,6 +16,31 @@ Codex makes eight pictures from the detailed prompts in `evaluation-prompts.md`.
 | A6 | three goats on a scaffolding | brush and ink | strokes that swell and split, empty space |
 | A7 | a greenhouse in an old tram | digital painting | perspective, light, many layers |
 | A8 | a pelican jumps over a puddle, about two seconds | drawn animation | weight, timing, the same character in every pose |
+
+## R. Real: reproduce a work by a real artist
+
+The same eight styles, made by people. Real works have accidents, corrections and habits that generated pictures lack. A model has seen many of them before, so they are scored apart from set A.
+
+| Id | Picture | Style | Compare with |
+|---|---|---|---|
+| R1 | Claude Monet, [Stacks of Wheat (End of Summer)](https://www.artic.edu/artworks/64818), 1890-91 | oil | A1 |
+| R2 | Pablo Picasso, a line drawing | line | A2 |
+| R3 | Ingres, [Charles Gounod](https://www.artic.edu/artworks/20436), 1841 | pencil | A3 |
+| R4 | Winslow Homer, [After the Hurricane, Bahamas](https://www.artic.edu/artworks/16776), 1899 | watercolour | A4 |
+| R5 | Georges Seurat, [Trees](https://www.artic.edu/artworks/154022), 1884 | conté crayon | A5 |
+| R6 | Edgar Degas, [Four Studies of a Jockey](https://www.artic.edu/artworks/14686), 1866 | brush and ink | A6 |
+| R7 | David Revoy, a Pepper&Carrot picture | digital painting | A7 |
+| R8 | Winsor McCay, Gertie the Dinosaur, 1914, about two seconds | drawn animation | A8 |
+
+R1, R3 to R6 and R8 are public domain. R7 is CC BY, so we credit the artist. Picasso is still under copyright in Europe, so R2 stays on this Mac. The pictures are saved by hand in `/Users/oscar/programming/drawing/references/real/`.
+
+**What the two sets show together:**
+
+| Result | Meaning |
+|---|---|
+| A and R score about the same | the agent looks and draws |
+| R is much better than A | the agent draws famous works from memory |
+| A is much better than R | generated pictures are easier, and our tools miss something that real materials do |
 
 ## B. Do an ordinary task
 
@@ -53,11 +78,11 @@ The measured numbers help to find problems. Oscar's two scores decide.
 
 | When | What | Passes when (proposal) |
 |---|---|---|
-| Step 3 | A1 to A7, B1, B2 | five of the seven pictures score 3 or more for "made by hand" |
+| Step 3 | A1 to A7, R1 to R7, B1, B2 | five of seven in each set score 3 or more for "made by hand" |
 | Step 3 | A1, A4 and A5 twice: installed brushes only, and brushes the agent makes | shows whether making brushes gives better pictures; no pass mark |
 | Step 4 | the two weakest again, with the brush cards | both improve |
 | Step 5 | B4, B5 | no visible break between the halves |
-| Step 6 | A8 | the movement scores 3 or more |
+| Step 6 | A8, R8 | the movement scores 3 or more |
 | Step 7 | the four hidden pictures, B3, B6 | on average no more than half a point below the practice pictures |
 
 A big gap in step 7 means that we tuned to the practice pictures.
