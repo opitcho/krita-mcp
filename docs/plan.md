@@ -47,11 +47,12 @@ krita-methods.md         The tools can't do this.  what the `krita` tool can cal
 
 The last page exists because `krita` accepts only listed methods, so the agent needs the list. It is generated from Krita's own API file.
 
-**A card for every brush.** Each card has one or two sentences (what it looks like, what it suits, what to avoid) and one picture. The picture shows the same brush under different settings, always in the same layout: light, medium and firm pressure, three sizes, low and full opacity, tilt, and a filled patch. A script paints every picture through `draw`, so an agent can get the same result. An agent looks at each picture and writes the text.
+**A card for every brush.** Each card has one or two sentences (what it looks like, what it suits, what to avoid) and two pictures, both painted with our tools. The previews that come with Krita are not used. The first picture shows the brush in use: a small subject that suits it, such as a pear for thick paint, fur for a dry brush or a wet street for a wash, with the calls that painted it. The second shows the same brush under different settings, always in the same layout: light, medium and firm pressure, three sizes, low and full opacity, tilt, and a filled patch. An agent paints the example. A script paints the second picture through `draw`. Another agent looks at both and writes the text.
 
 ```
 c) Pencil-3 Large 4B      pencil, paper texture on
 Wide, dark, grainy line. Good for shading and firm outlines. Too heavy for fine detail.
+[example: a wool sleeve, 24 strokes, with the calls]
 [picture: pressure 0.2 / 0.5 / 0.9 · size 5 / 15 / 40 · opacity 0.3 / 1 · tilt · patch]
 ```
 

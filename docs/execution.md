@@ -127,7 +127,7 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - **Gate 2:** Oscar scores the results. Five of seven in each set get 3 or more for "made by hand".
 
 **Step 4. Brush cards** (needs gate 2)
-- 4.1 Cards for the 146 active brushes: a script paints them, an agent writes the text, a second agent checks a sample
+- 4.1 Cards for the 146 active brushes: an agent paints a small example with each brush, a script paints the settings sheet, another agent writes the text and checks that the example shows the brush well
 - 4.2 Cards for the best brushes made in step 3
 - 4.3 The two weakest pictures painted again
 
