@@ -39,8 +39,16 @@ def draw(name, where="behind", s=60, p=1, times=1):
 
 
 BRUSHES = {
-    "x) Filter Blur": dict(how=dict(times=3), sheet=15),
-    "x) Filter Sharpen": dict(how=dict(where="flower", p=.8), sheet=15),
+    "x) Filter Blur": dict(
+        how=dict(times=3), sheet=15,
+        what="Blurs what lies under the stroke. It adds no paint.",
+        sets="Pressure and `opacity` change how strongly the blurred picture replaces the sharp one. The blur itself is a few pixels wide at every size, so on the sheet it shows only as thin mixed lines where yellow meets blue. Several strokes over the same place blur more; the example has three.",
+        mix="Mixes two colours only in a narrow strip along their edge. On flat colour nothing changes.",
+        good="backgrounds, softer edges", weak="at the edge of the picture the paint gets a little see-through"),
+    "x) Filter Sharpen": dict(
+        how=dict(where='flower', p=0.8), sheet=15,
+        what="Makes edges under the stroke harder: the light side gets lighter, the dark side darker. It adds no paint.",
+        sets="Pressure and `opacity` change how strongly it works. The effect is a pixel or two wide at every size, so on the sheet it shows only as thin lines along the edges.",
+        mix="Mixes nothing. On flat colour nothing changes.",
+        good="a centre of attention, texture that looks too soft", weak="repeated strokes leave hard outlines"),
 }
-for b in BRUSHES.values():
-    b.update(what="", sets="", mix="", good="", weak="")
