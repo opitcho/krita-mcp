@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Open drawings, and layers by name. `left/edge` is the layer `edge` in the folder `left`."""
+import time
 import os
 
 from . import paths
@@ -57,6 +58,18 @@ def idle(doc):
     while not doc.tryBarrierLock():
         yield from breathe(doc, "waiting")
     doc.unlock()
+
+
+def saved(doc, save, seconds=20):
+    """Call save() until it works. Krita refuses to save while it is still writing its own automatic copy."""
+    end = time.monotonic() + seconds
+    while not save():
+        if time.monotonic() > end:
+            return False
+        pause = time.monotonic() + 0.2
+        while time.monotonic() < pause:
+            yield from breathe(doc, "waiting")
+    return True
 
 
 def open_documents():
