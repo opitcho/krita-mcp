@@ -18,7 +18,7 @@ Each part of a sheet is one section, always at the same place:
 import argparse, json, math, re
 
 DARK, YELLOW, BLUE = "#2b2b2b", "#f4c81c", "#1f4fa8"
-THICK = "m) RGBA 04 Impasto"
+THICK = "m) RGBA 02 Thickpaint"
 WIDTH, HEIGHT, SIZE = 1200, 700, 15         # the layout below is made for a brush of 15 pixels
 BIG = SIZE * 8 / 3
 NEEDS_PAINT = ("a)", "k)", "l)", "x)", "v) Clone", "v) Distort", "j) WaterC Water")   # shows nothing on empty paper

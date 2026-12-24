@@ -146,12 +146,15 @@ QSharedPointer<Prepared> prepareStroke(Job &job, const QJsonObject &s)
 {
     KisPaintOpPresetSP preset = presetNamed(s["preset"].toString());
     preset->settings()->setPaintOpSize(s["size"].toDouble());
+    // Like Krita's slider, this goes into the brush as well: some brushes only look there.
+    const double opacity = s["opacity"].toDouble(1) * preset->settings()->paintOpOpacity();
+    preset->settings()->setPaintOpOpacity(opacity);
 
     const KoColorSpace *cs = job.hidden->colorSpace();
     KoCanvasResourceProvider provider;                   // ours, not the one of the user's window
     provider.setForegroundColor(KoColor(QColor(s["color"].toString()), cs));
     provider.setBackgroundColor(KoColor(Qt::white, cs));
-    provider.setResource(KoCanvasResource::Opacity, s["opacity"].toDouble(1) * preset->settings()->paintOpOpacity());
+    provider.setResource(KoCanvasResource::Opacity, opacity);
     provider.setResource(KoCanvasResource::CurrentEffectiveCompositeOp,
                          s["erase"].toBool() ? COMPOSITE_ERASE : preset->settings()->paintOpCompositeOp());
     provider.setResource(KoCanvasResource::EraserMode, s["erase"].toBool());

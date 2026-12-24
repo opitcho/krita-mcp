@@ -6,7 +6,7 @@ Krita 5.3.5 comes with 146 active brushes. The letter before each name is Krita'
 |---|---|---|---|
 | [Erasers](#erasers) | a | 4 | round tips that remove paint |
 | [Basic](#basic) | b | 9 | plain tips. The names name what changes along the stroke: size, opacity or flow |
-| [Pencils](#pencils) | c | 8 | small tips for pencil lines and shading |
+| [Pencils](pencils.md) | c | 8 | small tips for pencil lines and shading |
 | [Inks](#inks) | d | 7 | pens, rough pens and brushes for ink, and Sumi-e, the one brush made of separate hairs |
 | [Markers](#markers) | e | 5 | round and chisel marker tips |
 | [Bristles](#bristles) | f | 7 | tips with the marks of a bristle brush, plus a charcoal block and a dry roller |
@@ -54,7 +54,7 @@ Page: `brushes/basic.md` (to be written)
 
 ## Pencils
 
-Page: `brushes/pencils.md` (to be written)
+Page: [pencils.md](pencils.md), with a card for each
 
 - `c) Pencil 1 Sketch (mypaint)` (MyPaint)
 - `c) Pencil 2b (mypaint)` (MyPaint)
