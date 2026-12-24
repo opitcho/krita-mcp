@@ -6,11 +6,14 @@ How `plan.md` gets built: what the code looks like, in which order it is written
 
 Each has a default. The build uses the default until Oscar answers.
 
-- **Q1. Do agents work in your Krita window, or in their own Krita?** A bug in our C++ library crashes the Krita it runs in, with your unsaved work. In your window, you and the agents can draw in the same file. In their own Krita, a crash cannot touch your work, but you see the drawing only when you open the file. *Default:* a separate Krita while we build, your window once step 5 has passed.
 - **Q2. May agents save a drawing without being asked?** *Default:* yes for files they created. For files you made, only when you ask. The previous version is always kept.
 - **Q3. When does the old Krita server go away?** Another session still draws with it. Both can be installed at the same time, because they use different names and connections. *Default:* it stays until step 5 has passed, and is switched off only after you agree.
 - **Q4. What do the five art studies copy, and how many rounds do they get?** *Default:* Codex generates the five references, you can replace any of them, and each study gets at most three rounds of fixes before you judge it.
 - **Q5. Does the code go on GitHub?** *Default:* no, it stays on this Mac.
+
+## Decided
+
+- **Q1, 24 December 2026.** Agents work in their own, separate Krita while we build. Once step 5 has passed, they work in Oscar's Krita window, so that he and the agents can draw together.
 
 ## What was checked on this Mac (24 December 2026)
 
