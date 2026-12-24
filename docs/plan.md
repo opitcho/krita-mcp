@@ -6,7 +6,7 @@ A tool is an action an agent can call, such as `draw` or `view`. A brush is not 
 
 ## The three parts
 
-**The server** (Python, MIT) is what Claude Code or Codex starts. It exposes the 11 tools below, checks arguments, prepares pictures (grid lines, brush images), and passes the work to Krita. It opens Krita if it is closed. It only reads and writes files in `/Users/oscar/programming/drawing`.
+**The server** (Python, MIT) is what Codex or Claude Code starts. Codex is the main agent, because it can also generate images. Everything is built and tested with Codex first, then with Claude Code. It exposes the 11 tools below, checks arguments, prepares pictures (grid lines, brush images), and passes the work to Krita. It opens Krita if it is closed. It only reads and writes files in `/Users/oscar/programming/drawing`.
 
 **The core** (GPL) is the plugin inside Krita, and the only part that changes a drawing. It has two pieces:
 - A Python plugin receives requests, stores the strokes, and calls Krita's Python API. It listens on a socket file that only your macOS user can open, so there is no open port. It keeps requests in its own list and handles one at a time, in order of arrival, so agents need no locks between them. It never makes Krita wait: you can keep drawing while an agent's call is being painted.
@@ -62,7 +62,7 @@ Builds up slowly, blue shows through. Does not smear or pick up color.
 
 **The whole skill follows this rule.** A page states what exists, what it does and where to find more. It does not tell the agent how many pages to read or which choice to make.
 
-The server serves these files to Claude Code, which can read skills from an MCP server since version 2.1.331. Step 7 tests this. If it does not work, or for Codex, we copy the same folder into the program's skills folder.
+For Codex, `install.sh` links the folder into `~/.agents/skills`, where Codex looks for skills. For Claude Code, the server serves the same files, because Claude Code can read skills from an MCP server since version 2.1.331. Step 7 tests both.
 
 ## One example from start to end
 
@@ -151,7 +151,7 @@ open         doc="images/photo.png"                start a drawing from it
 ### Files
 
 ```python
-open(doc=None, width=None, height=None, fps=24)
+open(doc=None, width=None, height=None, fps=24, session=None)
 open(doc="study.kra")
 ```
 Opens a file, or creates it if you give a size. Without `doc`, it lists the open files. Returns the size, frame rate, and every layer with its name, the area it covers and its stroke count.
@@ -371,7 +371,7 @@ You draw as usual. Nothing is sent while you draw. When you want the agent to co
 
 ```
 ┌ Agent ──────────────────────────┐
-│ ● Claude Code · watching        │   watching · painting left/shade · not connected
+│ ● Codex · watching              │   watching · painting left/shade · not connected
 │ [ make the shadow softer      ] │   an optional note
 │ [ Send to agent ]   [ Pause ]   │
 └─────────────────────────────────┘
@@ -382,11 +382,11 @@ You draw as usual. Nothing is sent while you draw. When you want the agent to co
 3. The agent wakes up, looks, and continues. Its strokes appear in your window as they are placed. The panel shows which section it is working on.
 4. **Pause** stops the agent from placing anything until you press it again. What it is painting waits.
 
-**How the message reaches the agent.** MCP alone cannot wake an agent that has finished its turn, so this depends on the program:
+**How the message reaches the agent.** An MCP server can send notifications, but MCP does not say that a notification must wake the agent, and programs mostly do not. So we use what each program offers for this:
 
-- **Claude Code** has channels: an MCP server can push a message into a running session. They are a research preview, and a server that is not on Anthropic's list needs a special start option. Our server supports them.
-- **If channels are not available,** the agent leaves a small waiting command running in the background. It ends when you press the button, and that wakes Claude Code. This needs no special option.
-- **Codex** and other programs: we found no way to wake them. The agent calls `view(doc, wait=True)`, which answers when you press the button. A call can only wait as long as the program allows, so the agent repeats it. If the agent has stopped, the message is kept, and the agent gets it with its next call.
+- **Codex, the main agent.** It paints and also generates images, so one agent can do both. The button runs `codex queue --thread <session> --message "..." --resume`, an official command that puts a message in a running session, or resumes a closed one. The message is text only: the note, the sections and the area. The agent then calls `view(changes=True)` to see the pictures. The agent gives the server its session id once, when it opens the drawing: `open(doc, session=...)`. Codex puts that id in `CODEX_THREAD_ID`.
+- **Claude Code** has channels: an MCP server can push a message into a running session. They are a research preview, and our server needs a special start option. Without them, the agent leaves a small waiting command running in the background, which ends when you press the button and wakes it.
+- **Any other program:** the agent calls `view(doc, wait=True)`, which answers when you press the button. The message is kept until the agent asks.
 
 **Your strokes stay yours.** They are pixels on your layer, not stored strokes, so the agent can paint over or around them but does not repaint them. If you draw on an agent's section, the agent is told, and it adds to it instead of replacing single strokes. `view(changes=True)` shows what you changed since the agent last looked, at any time.
 

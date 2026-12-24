@@ -15,6 +15,8 @@ None at the moment.
 - **Q4, 24 December 2026.** Agents reproduce two sets of eight pictures in the same styles: a synthetic set that Codex makes from detailed prompts, and a real set by known artists. They are scored apart, because a model may know the real works from memory. `evaluation.md` has the sets, tasks, scores, and rules against tuning to the test; `evaluation-prompts.md` has the prompts.
 - **24 December 2026.** Brush-making is tested early, in step 3, and a brush can have several tips, relief, bristles and a limited amount of paint.
 
+- **24 December 2026.** Codex is the main agent, because it can generate images as well as paint. Tests and the evaluation run with Codex. Claude Code is the second program we support.
+
 ## What was checked on this Mac (24 December 2026)
 
 - Krita is 5.3.5, and the source tag `v6.0.5` builds exactly that version. It uses C++17.
@@ -22,6 +24,7 @@ None at the moment.
 - CMake and Ninja are missing. `uv`, Homebrew and Apple's compiler are installed.
 - Krita autosaves an unsaved drawing, every 420 seconds with the current settings. `Document.setAnnotation` does not mark a drawing as changed, so the plugin must do that itself.
 - Krita decides that it is "already running" from the home folder, and `--resource-location` gives it other plugins and brushes. A second, separate Krita therefore looks possible. Not tried.
+- Codex is 0.180.0. It has `codex queue`, which puts a text message in a running session, and it stops a tool call after 60 seconds by default.
 - The old plugin is called `kritamcp` and is linked into Krita's plugin folder.
 
 ## The code
@@ -116,7 +119,7 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - 2.8 `edit`, images, groups and SVG files
 - 2.9 `krita` and its allowed list
 - 2.10 Compare the hidden copy with the real layer for smudge brushes, masks and brushes that read other layers
-- 2.11 The panel in Krita, `view(changes=True)`, and waking the agent: with channels, with a waiting command, and with `view(wait=True)`. *Done when* you draw three strokes, press the button, and the agent continues from them.
+- 2.11 The panel in Krita, `view(changes=True)`, and waking the agent: Codex with `codex queue`, Claude Code with channels or a waiting command, others with `view(wait=True)`. *Done when* you draw three strokes, press the button, and the agent continues from them.
 - *You see:* the demo of step 2 in `plan.md`.
 
 **Step 3. Make brushes and test the art early** (needs 2, uses `evaluation.md`)
