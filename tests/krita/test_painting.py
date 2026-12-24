@@ -6,11 +6,10 @@ import io
 import json
 import math
 import os
-import random
 import sys
 
 import pytest
-from conftest import DRAWINGS, FIND, ROOT, SOCKET, close, in_krita, paint
+from conftest import DRAWINGS, FIND, HOME, ROOT, SOCKET, close, in_krita, paint, shell
 from mcp import Client, StdioServerParameters
 from PIL import Image
 
@@ -42,7 +41,9 @@ class Agent:
         answer = await self.raw("view", **args)
         assert not answer.is_error, answer.content[0].text
         image = [c for c in answer.content if c.type == "image"][0]
-        return Image.open(io.BytesIO(base64.b64decode(image.data))).convert("RGB")
+        image = Image.open(io.BytesIO(base64.b64decode(image.data))).convert("RGB")
+        x, y, width, height = json.loads(answer.content[0].text)["area"]
+        return image.resize((width, height))                                # small drawings come back enlarged
 
 
 names = iter(range(1, 1000))
@@ -242,7 +243,7 @@ class TestPainting:
             in_krita(FIND.format(path=str(DRAWINGS / agent.doc)) + "nodes.find(doc, 'a').setLocked(True)")
             assert "locked" in await agent.refused("draw", layer="a", strokes=[line(1)])
             assert "locked" in await agent.refused("edit", what=["a"], move=[5, 5])
-            assert "folder" in await agent.refused("draw", layer="a/b", strokes=[line(1)])
+            assert "folder" in await agent.refused("draw", layer="a/b", strokes=[line(1)], brush={"name": PLAIN})
         with_agent(test)
 
     def test_edit_with_corners_crop_adjust_opacity_and_undo(self):
@@ -314,3 +315,73 @@ class TestPainting:
             found = await agent("view", changes=True)
             assert found["changed"] == ["Background"] and found["area"] == [580, 280, 50, 50]
         with_agent(test)
+
+    def test_an_oil_brush_from_three_height_pictures(self):
+        """Made and used through the server. The brush is copied into the drawing, which then works without it."""
+        (DRAWINGS / "images").mkdir(exist_ok=True)
+        for i in range(3):                                                  # ridges along the tip, with a black margin
+            ridge = Image.new("L", (256, 256), 0)
+            for x in range(24, 232):
+                for y in range(50, 206):
+                    ridge.putpixel((x, y), max(0, min(255, int(130 + 120 * math.sin(y / (4 + i) + i) - abs(x - 128) / 3))))
+            ridge.save(DRAWINGS / f"images/ridge-{i}.png")
+        settings = {"angle": 90, "angle_by_direction": "0,0; 1,1", "spacing": 0.05, "relief": 0.75, "over_thick": "add", "tip_order": "random",
+                    "size": 90, "distance": 900, "opacity_by_distance": "0,1; 0.6,0.8; 1,0", "bristles": 20}
+
+        async def test(agent):
+            answer = await agent.client.call_tool("make_brush", {"name": "test oil", "base": "i) Wet Paint", "tip_is": "height",
+                                                                 "tip": [f"images/ridge-{i}.png" for i in range(3)], "settings": settings})
+            assert not answer.is_error, answer.content[0].text
+            made = json.loads(answer.content[0].text)
+            assert made["name"] == f"test oil@{made['version']}" and "bristles" in made["no_effect"] and "relief" in made["changed"]
+            sheet = Image.open(io.BytesIO(base64.b64decode([c for c in answer.content if c.type == "image"][0].data))).convert("L")
+            assert sheet.getextrema()[0] < 90 and sum(1 for v in sheet.resize((100, 64)).getdata() if v < 200) > 500
+            again = await agent.client.call_tool("make_brush", {"name": "test oil", "base": made["name"], "settings": {"size": 60}})
+            newest = json.loads(again.content[0].text)["name"]
+            assert newest == f"test oil@{made['version'] + 1}"
+            await agent("draw", layer="ground", strokes=[{"points": [[0, 0], [1200, 0], [1200, 400], [0, 400]], "straight": True, "fill": "#d9a437"}])
+            stroke = {"points": [[100, 100], [1100, 100]], "seed": 5}
+            await agent("draw", layer="paint", strokes=[stroke, {"points": [[100, 260], [600, 300]]}], brush={"name": made["name"], "size": 90, "color": "#2040a0"})
+            found = (await agent("strokes", layer="paint"))["strokes"]
+            assert [s["brush"] for s in found] == [made["name"]] * 2        # the version it was painted with, not the newest
+            shades = {tuple(color(agent, "paint", 300, y)[:3]) for y in range(75, 125, 3)}
+            assert len(shades) > 6                                          # ridges catch the light
+            assert color(agent, "paint", 200, 100)[3] > 200 > 60 > color(agent, "paint", 1090, 100)[3]      # and the paint runs out
+            before = pixels(agent, "paint")[0]
+            await agent("draw", layer="paint", replace=[0], strokes=[{**stroke, "color": "#a02020"}])
+            await agent("undo", layer="paint")
+            assert pixels(agent, "paint")[0] == before
+            stored = in_krita(FIND.format(path=str(DRAWINGS / agent.doc)) + "result = [k for k in doc.annotationTypes() if 'brush' in k]")
+            assert stored == [f"krita-mcp/brush/{made['name']}"]
+            await agent("draw", layer="new", strokes=[line(0)], brush={"name": "test oil"})
+            assert (await agent("strokes", layer="new"))["strokes"][0]["brush"] == newest
+            assert "test oil" in await agent.refused("draw", layer="new", strokes=[line(0)], brush={"name": "test oill"})
+            found = await agent.client.call_tool("brushes", {"search": "test oil"})
+            assert made["name"] in found.content[0].text
+        with_agent(test, 1200, 400)
+
+    def test_a_drawing_on_a_computer_that_does_not_have_its_brush(self):
+        """The test Krita forgets the brush: its files and its list of resources are deleted. The drawing still has it."""
+        async def first(agent):
+            await agent.client.call_tool("make_brush", {"name": "local ink", "base": PLAIN, "settings": {"size": 30, "spacing": 0.4}})
+            await agent("draw", layer="a", strokes=[{**line(n), "seed": n + 1} for n in range(3)], brush={"name": "local ink", "size": 30})
+            await agent("save", path="travels.kra")
+            first.pixels, first.brush = pixels(agent, "a")[0], (await agent("strokes", layer="a"))["strokes"][0]["brush"]
+        with_agent(first, 400, 200)
+        shell("stop")
+        resources = HOME / "Library/Application Support/krita"
+        for file in [*resources.glob("paintoppresets/local_ink*"), *resources.glob("resourcecache.sqlite*")]:
+            file.unlink()
+        shell("start")
+        brush_is_there = f"result = {first.brush!r} in Krita.instance().resources('preset')"
+        assert not in_krita(brush_is_there)
+
+        async def second(agent):
+            started_with, agent.doc = agent.doc, "travels.kra"
+            await agent("open")
+            strokes = (await agent("strokes", layer="a"))["strokes"]
+            assert strokes[1]["brush"] == first.brush
+            await agent("draw", layer="a", replace=[1], strokes=[{k: strokes[1][k] for k in ("points", "seed", "brush", "size", "color")}])
+            assert pixels(agent, "a")[0] == first.pixels and in_krita(brush_is_there)
+            close(str(DRAWINGS / started_with))
+        with_agent(second, 400, 200)

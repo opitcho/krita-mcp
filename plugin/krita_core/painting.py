@@ -2,50 +2,16 @@
 """From what an agent sends to strokes as they are stored, and from stored strokes to jobs for the C++ library."""
 import math
 import random
-import re
 
-from . import assets, nodes, paths
+from . import assets, brushes, nodes, paths
 from .common import geometry as g
 from .common import strokes as st
-from .errors import ToolError, nearest
+from .errors import ToolError
 
 KEPT = ("points straight path pressure tilt time fill soften opacity size color erase seed brush image prepared pixels matrix "
         "blend crop clear mask corners adjust inside inside_matrix").split()
 SETTINGS = ("name", "size", "color", "opacity", "erase")
 DEFAULTS = {"size": 10, "color": "#000000", "opacity": 1, "erase": False}
-_names = {}                 # name as an agent writes it -> name in Krita
-_in_parts = {}              # name in Krita -> repaints_in_parts
-
-
-# ---- brushes ----
-
-def brush_name(stored):
-    """`soft graphite@2` -> `soft graphite`"""
-    return re.sub(r"@\d+$", "", stored)
-
-
-def find_brush(name):
-    """The name as Krita knows it. Some names are written with _ for a space."""
-    from krita import Krita
-    if name not in _names:
-        every = Krita.instance().resources("preset")
-        found = [one for one in (name, name.replace(" ", "_"), name.replace("_", " ")) if one in every]
-        if not found:
-            raise ToolError(f"There is no brush {name}.", nearest(name, every))
-        _names[name] = found[0]
-    return _names[name]
-
-
-def repaints_in_parts(name):
-    """Can a part of a layer be painted again alone? Not when the brush picks up colour from around it, when its
-    marks land far from the line, or when we are not sure."""
-    from krita import Krita, Preset
-    if name not in _in_parts:
-        xml = Preset(Krita.instance().resources("preset")[find_brush(name)]).toXML()
-        engine = re.search(r'paintopid="(\w+)"', xml)
-        far = re.search(r'name="(?:PressureScatter|MaskingBrush/Enabled)"[^>]*>\s*(?:<!\[CDATA\[)?true', xml)
-        _in_parts[name] = bool(engine) and engine[1] == "paintbrush" and not far
-    return _in_parts[name]
 
 
 # ---- to stored strokes ----
@@ -60,7 +26,7 @@ def complete(doc, entries, brush, last, inside, frame):
     brush = brush or {}
     if not isinstance(brush, dict) or not set(brush) <= set(SETTINGS):
         raise ToolError(f"brush must be an object with some of: {', '.join(SETTINGS)}.")
-    before = {"name": brush_name(last["brush"]), "size": last["size"], "color": last["color"], "opacity": last["opacity"]} if last else {}
+    before = {"name": last["brush"], "size": last["size"], "color": last["color"], "opacity": last["opacity"]} if last else {}
     base = {**DEFAULTS, **before, **{k: v for k, v in brush.items() if v is not None}}
     mask = None
     if inside is not None:
@@ -99,7 +65,8 @@ def _complete_one(doc, stroke, entry, brush, base):
     if not named:
         raise ToolError('say which brush to use, such as brush={"name": "c) Pencil-3 Large 4B"}. Nothing was painted on this section before')
     stroke = {**{k: base[k] for k in DEFAULTS}, "seed": random.randrange(1, 2 ** 31), **stroke, "curve": st.CURVE}
-    stroke["brush"] = find_brush(brush_name(named)) + "@1"
+    stroke["brush"] = brushes.find(doc, named)
+    brushes.keep(doc, stroke["brush"])
     if not 0 < stroke["size"] <= 10000 or not 0 <= stroke["opacity"] <= 1:
         raise ToolError("size must be above 0, and opacity from 0 to 1")
     return stroke
@@ -124,7 +91,7 @@ def _item(doc, stroke):
         contours = st.contours(stroke)
         return {**item, "kind": "fill", "contours": contours, "color": stroke["fill"], "soften": stroke["soften"]} if contours else None
     pens = [[round(x, 3), round(y, 3), round(p, 4), round(tx, 2), round(ty, 2), round(ms, 1)] for x, y, p, tx, ty, ms in st.pens(stroke)]
-    return {**item, "kind": "stroke", "preset": brush_name(stroke["brush"]), "size": stroke["size"], "color": stroke["color"],
+    return {**item, "kind": "stroke", "preset": brushes.find(doc, stroke["brush"]), "size": stroke["size"], "color": stroke["color"],
             "erase": stroke["erase"], "seed": stroke["seed"], "pens": pens}
 
 
@@ -156,7 +123,7 @@ def touch(one, other):
 
 def smallest_repaint(changed, visible):
     """How to paint `visible` when only `changed` strokes are new or gone: (strokes to paint, area). The area is None for everything."""
-    if not all("brush" not in s or repaints_in_parts(brush_name(s["brush"])) for s in [*changed, *visible]):
+    if not all("brush" not in s or brushes.repaints_in_parts(s["brush"]) for s in [*changed, *visible]):
         return visible, None
     area = covers(changed)
     if area is None:

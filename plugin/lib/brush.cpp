@@ -3,6 +3,7 @@
 #include "core.h"
 
 #include <QBuffer>
+#include <QFile>
 #include <QDomDocument>
 #include <QFileInfo>
 #include <QImage>
@@ -801,6 +802,26 @@ QJsonObject presets(const QJsonObject &in)
     return {{"brushes", found}};
 }
 
+// "save" writes a brush with its tips and texture to a file. "load" adds such a file to Krita, unless the brush is there.
+QJsonObject brushFile(const QJsonObject &in)
+{
+    const QString name = in["name"].toString(), path = in["path"].toString();
+    QFile file(path);
+    if (in["action"].toString() == "save") {
+        const KisPaintOpPresetSP preset = brushNamed(name)->clone().dynamicCast<KisPaintOpPreset>();
+        check(file.open(QIODevice::WriteOnly) && preset->saveToDevice(&file), "the brush could not be written to a file");
+        return {{"name", preset->name()}};
+    }
+    check(in["action"].toString() == "load", "the action must be save or load");
+    if (!KisResourceModel(ResourceType::PaintOpPresets).resourcesForName(name).isEmpty()) return {{"name", name}};
+    check(file.open(QIODevice::ReadOnly), "the brush file cannot be read");
+    const auto made = import(ResourceType::PaintOpPresets, name, ".kpp", file.readAll()).dynamicCast<KisPaintOpPreset>();
+    check(made && made->name() == name, "the brush file holds another brush");
+    for (const auto &r : made->linkedResources(resourcesInKrita()))
+        check(r.type() != KoResourceLoadResult::FailedLink, "the brush misses its picture " + r.signature().filename);
+    return {{"name", name}};
+}
+
 char *answer(const char *text, QJsonObject (*f)(const QJsonObject &))
 {
     return guarded([&]() -> QJsonObject {
@@ -821,3 +842,5 @@ char *answer(const char *text, QJsonObject (*f)(const QJsonObject &))
 CORE_API char *core_brush(const char *text) { return answer(text, makeBrush); }
 
 CORE_API char *core_presets(const char *text) { return answer(text, presets); }
+
+CORE_API char *core_brush_file(const char *text) { return answer(text, brushFile); }

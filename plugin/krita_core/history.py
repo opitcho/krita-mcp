@@ -87,6 +87,7 @@ def painted(doc, node, step, in_sync, strokes, made, frame=None):
     numbers = store.put(doc, node, strokes, pixels, made)
     seen_frames[key(doc, node)] = digests
     remember(doc, node, step.after, *store.content(doc, node), pixels)
+    yield from forget_undone(doc, step)
     yield from keep(doc, step)
     yield from changes.painted(doc, node, step.before, step.after, step.area)
     return numbers
@@ -99,6 +100,16 @@ def keep(doc, step):
     calls = sorted({s.call for s in every if s.layer == step.layer})
     for old in [s for s in every if s.layer == step.layer and s.call in calls[:-STEPS_KEPT]]:
         yield from forget(doc, old)
+
+
+def forget_undone(doc, step):
+    """A generator: when the user pressed Ctrl+Z before this step, the steps that went are no longer there to undo."""
+    mine = [s for s in steps.get(nodes.layer_id(doc.rootNode()), []) if s.layer == step.layer and s.after]
+    at = next((i for i in range(len(mine) - 1, -1, -1) if mine[i].after == step.before), None)
+    if at is None and mine and mine[0].before == step.before:
+        at = -1
+    for gone in mine[at + 1:] if at is not None else []:
+        yield from forget(doc, gone)
 
 
 def forget(doc, step):

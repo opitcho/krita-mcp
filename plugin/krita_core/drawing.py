@@ -13,14 +13,6 @@ def paused():               # listen.py puts the real one here
     return False
 
 
-def make_brush(session, name, base, tip=None, tip_is=None, texture=None, settings=None):
-    raise ToolError("Making brushes is not built yet.")
-
-
-def brushes(session, search=None, name=None):
-    raise ToolError("Listing brushes is not built yet.")
-
-
 # ---- layers to paint on ----
 
 def section_layer(doc, name, kind="paintlayer"):

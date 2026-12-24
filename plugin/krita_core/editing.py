@@ -113,6 +113,8 @@ def _move(doc, call, items, leaves, matrix, corners):
     for one, old, moved in selections:                  # a crop from before moves along
         one.setSelection(moved)
         yield from history.keep(doc, _step(call, one, lambda one=one, old=old: one.setSelection(old)))
+    if selections:
+        doc.refreshProjection()                         # Krita does not show a new selection of a mask by itself
 
 
 def _change(doc, full, matrix, corners):

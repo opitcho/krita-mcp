@@ -12,7 +12,7 @@ from krita import Krita
 from PyQt5.QtCore import QObject, Qt, QTimer, pyqtSignal
 from PyQt5.QtWidgets import QApplication
 
-from . import changes, drawing, editing, files, krita_calls, loader, paths, render
+from . import brushes, changes, drawing, editing, files, krita_calls, loader, paths, render
 from .common import config
 from .jobs import Jobs
 
@@ -28,7 +28,7 @@ def hello(session):
 TOOLS = {
     "hello": hello, "documents": files.documents, "open": files.open, "save": files.save, "render": render.render,
     "draw": drawing.draw, "edit": editing.edit, "strokes": drawing.strokes, "undo": drawing.undo,
-    "brushes": drawing.brushes, "make_brush": drawing.make_brush, "frame": drawing.frame,
+    "brushes": brushes.brushes, "make_brush": brushes.make_brush, "frame": drawing.frame,
     "krita": krita_calls.krita, "changes": changes.changes, "wait": changes.wait,
 }
 BESIDE = ("hello", "wait")                              # these never wait for other requests

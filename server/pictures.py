@@ -328,7 +328,8 @@ def tip(im, kind):
 
     "ink": greyscale; dark paints, white and see-through parts do not.
     "height": black and see-through parts do not paint, and white is the highest ridge. The height stays as
-    lightness, and where there is paint at all is written as opacity.
+    lightness. How well the paint covers is written as opacity: furrows cover less than ridges, so that a
+    brush that runs dry leaves streaks.
     """
     if kind == "ink":
         im = _at_most(grey(im), MAX_TIP)
@@ -336,10 +337,11 @@ def tip(im, kind):
             raise ValueError("the tip picture is empty: with tip_is=\"ink\" dark parts paint, and it has none")
         return im
     height = _at_most(flat(im, "#000000").convert("L"), MAX_TIP)
-    if height.getextrema()[1] <= 8:
+    if height.getextrema()[1] < 12:
         raise ValueError("the tip picture is empty: with tip_is=\"height\" light parts paint, and it is all black")
     out = Image.merge("RGB", [height] * 3).convert("RGBA")
-    out.putalpha(height.point([min(255, max(0, (v - 8) * 8)) for v in range(256)]))   # nearly black fades out softly
+    out.putalpha(height.point([0 if v < 12 else int(v * 0.3) if v < 100 else min(255, int(30 + 225 * ((v - 100) / 130) ** 1.2))
+                               for v in range(256)]))
     return out
 
 

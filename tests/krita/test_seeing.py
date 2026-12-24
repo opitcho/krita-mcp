@@ -185,8 +185,19 @@ def test_repeated_id_does_the_work_once(link, painted):
     assert len(link.ok("open", path=painted)["layers"]) == 5
 
 
-def test_painting_tools_say_that_the_library_is_missing(link, painted):
-    for tool, args in {"draw": {"doc": painted, "layer": "x", "strokes": []}, "edit": {"doc": painted, "what": ["left"]},
-                       "undo": {"doc": painted, "layer": "x"}, "make_brush": {"name": "a", "base": "b"},
-                       "frame": {"doc": painted, "layer": "x", "frame": 1, "action": "blank"}}.items():
-        assert "library is not loaded yet" in link.error(tool, **args)["error"]
+def test_after_a_crash_painting_is_off_until_the_user_turns_it_on(link, painted):
+    line = {"doc": painted, "layer": "left/edge", "strokes": [{"points": [[1, 1], [50, 50]]}], "brush": {"name": "b) Basic-1"}}
+    in_krita("""
+from krita_core import loader
+loader.library = loader.reason = None
+with open(loader.guard_file(), 'w') as f: f.write('999999')""")
+    assert "Turn painting on" in link.error("draw", **line)["error"] and "crashed" in link.ok("hello")["core"]
+    assert link.ok("render", doc=painted)                                   # everything else still works
+    assert in_krita("""
+from krita_core import panel
+panel.panels[0].refresh()
+seen = not panel.panels[0].turn_on.isHidden()
+panel.panels[0].turn_on.click()
+panel.panels[0].refresh()
+result = [seen, panel.panels[0].turn_on.isHidden()]""") == [True, True]
+    assert link.ok("draw", **line)["strokes"] == [0]

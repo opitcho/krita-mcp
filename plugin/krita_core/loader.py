@@ -11,6 +11,8 @@ the library stays off until the user turns it on again in the Agent panel.
     call("core_cancel", 7)      -> {...}
     call("core_snapshot", doc_id, layer_id, 0, "restore", 12)        "keep", "restore" or "drop"
     call("core_frame", doc_id, layer_id, 12, "blank")                -> {"done": True, "frame": 12}
+    call("core_brush", {...}), call("core_presets", {...})           make a brush, list brushes
+    call("core_brush_file", {"name": ..., "action": "save", "path": ...})    "save" or "load" one brush as a file
 
 `doc_id` is the id of the root node. Dictionaries and lists become JSON text, and {"error": ...}
 becomes a ToolError. Everything runs on Krita's main thread. All jobs of one core_place are placed as
@@ -30,7 +32,8 @@ import os
 from .errors import ToolError
 
 BUILT_FOR = "5.3.5"
-FUNCTIONS = ("core_paint", "core_place", "core_cancel", "core_snapshot", "core_frame")
+FUNCTIONS = ("core_paint", "core_place", "core_cancel", "core_snapshot", "core_frame",
+             "core_brush", "core_presets", "core_brush_file")
 library = None
 reason = None           # why there is no library
 crashed = False         # the user can turn it on again
@@ -130,7 +133,7 @@ def call(function, *args):
     finally:
         library.core_free(address)
     if "error" in answer:
-        raise ToolError(answer["error"])
+        raise ToolError(answer["error"], answer.get("closest", ()))
     return answer
 
 
