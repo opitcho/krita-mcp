@@ -78,6 +78,8 @@ draw(doc="study.kra", layer="left/edge", replace=[1], brush={"name": "soft graph
 
 **Names.** A named group of strokes is one Krita layer, and `layer` is its name. `left/edge` is the layer `edge` in the folder `left`; `draw` creates both if they are missing. Every later call that replaces, copies, undoes, moves, hides or animates the group uses that name. You see the same names in Krita's layer list, so we need no second naming system.
 
+**Every section of a drawing has a name, and the names are how agents work together.** `draw` always needs one. A name says what the section is, such as `left/edge`, not who drew it or in what order. The parent hands out work by name ("draw `left`"), a correction points to a name ("make `left/edge` darker"), and an agent that continues later finds its way by reading the names. `open` lists them all, with the area each one covers.
+
 **The grid.** It is an option of `view`, off by default. The lines are drawn on the returned picture only, never in the file. The numbers are document pixels, so an agent can use them directly in `points`.
 
 **What happens inside step 3:**
@@ -107,7 +109,7 @@ Step 6 makes corrections possible. To replace stroke 1, the core clears the laye
 open(doc=None, width=None, height=None, fps=24)
 open(doc="study.kra")
 ```
-Opens a file, or creates it if you give a size. Without `doc`, it lists the open files. Returns the size, frame rate, and every layer with its stroke count.
+Opens a file, or creates it if you give a size. Without `doc`, it lists the open files. Returns the size, frame rate, and every layer with its name, the area it covers and its stroke count.
 
 ```python
 save(doc, path=None, frames=None)
