@@ -25,7 +25,7 @@ Krita 5.3.5 comes with 146 active brushes. The letter before each name is Krita'
 | [Textures](textures.md) | y | 16 | screentones, and surfaces such as hair, wood, noise and spray |
 | [Stamps](#stamps) | z | 13 | one motif repeated along the stroke: leaves, grass, bokeh, water |
 
-**Next level:** a page for each family, `brushes/<family>.md`, with one line for each brush and a picture that compares them. Then a card for each brush, `brushes/<family>/<brush>.md`, with an example, its settings and how it mixes. **To be written: the family pages and the cards are made in step 4.** Until then, `brushes(name="...")` returns every setting of a brush, and the names are below.
+**Next level:** a page for each family, `brushes/<family>.md`, with one line for each brush and a picture that compares them. Then a card for each brush, `brushes/<family>/<brush>.md`, with an example, its settings and how it mixes. `brushes(name=...)` returns the card with its pictures.
 
 **Engines.** A brush uses one of Krita's engines, and the engine decides which settings exist. [brush-settings.md](../brush-settings.md) lists the engines. A brush below uses the pixel engine unless a word in brackets says otherwise. "Textured" means that a paper or grain texture is on. "Two tips" means that the brush combines its tip with a second one (Krita calls this a masked brush).
 
