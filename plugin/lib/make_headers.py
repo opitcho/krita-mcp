@@ -11,10 +11,11 @@ import sys
 src, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
 names = set()
-for h in (src / "libs").rglob("*.h"):
+for h in [*(src / "libs").rglob("*.h"), *(src / "plugins/paintops/libpaintop").rglob("*.h")]:
     names |= set(re.findall(r'#\s*include\s*[<"](\w+_export\.h)[>"]', h.read_text(errors="replace")))
 for name in sorted(names):
     macro = name[:-len("_export.h")].upper()
+    macro = {"KRITABRUSH": "BRUSH", "KRITAPAINTOP": "PAINTOP"}.get(macro, macro)      # Krita's build renames these two
     (out / name).write_text(
         f"#pragma once\n"
         f"#define {macro}_EXPORT __attribute__((visibility(\"default\")))\n"
@@ -30,6 +31,7 @@ CONFIG = {
     "config-limit-long-tests.h": "",
     "config-memory-leak-tracker.h": "",
     "config-debug.h": "",
+    "krandom.h": "",                             # named by one header of the tips, which uses nothing from it
     # HAVE_OPENEXR only adds 16-bit float colours, which we do not use, and needs another library.
     "KoConfig.h": "#define ENV64BIT\n#define _FILE_OFFSET_BITS 64\n#define HAVE_LCMS2 1\n#define HAVE_LCMS24 1\n",
     "kconfigcore_export.h": "#define KCONFIGCORE_EXPORT\n#define KCONFIGCORE_NO_EXPORT\n#define KCONFIGCORE_DEPRECATED\n"

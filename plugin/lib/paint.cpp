@@ -22,6 +22,8 @@
 #include <KoColor.h>
 #include <KoCompositeOpRegistry.h>
 #include <freehand_stroke.h>
+#include <kis_algebra_2d.h>
+#include <kis_distance_information.h>
 #include <kis_gaussian_kernel.h>
 #include <kis_paint_information.h>
 #include <kis_paint_layer.h>
@@ -81,8 +83,8 @@ void setSharedRandom(quint32 seed)
 class SeededStroke : public FreehandStrokeStrategy
 {
 public:
-    SeededStroke(quint32 seed, KisResourcesSnapshotSP resources)
-        : FreehandStrokeStrategy((setSharedRandom(seed), resources), new KisFreehandStrokeInfo(), kundo2_noi18n("Agent"))
+    SeededStroke(quint32 seed, KisResourcesSnapshotSP resources, const KisDistanceInformation &start)
+        : FreehandStrokeStrategy((setSharedRandom(seed), resources), new KisFreehandStrokeInfo(start), kundo2_noi18n("Agent"))
         , m_seed(seed) { forget(); }
 protected:
     void initStrokeCallback() override { setSharedRandom(m_seed); FreehandStrokeStrategy::initStrokeCallback(); }
@@ -147,7 +149,6 @@ void paintStroke(Job &job, const QJsonObject &s)
     KisResourcesSnapshotSP resources = new KisResourcesSnapshot(job.hidden, job.copy, &provider, nullptr, {job.copy}, preset);
 
     if (KisSelectionSP mask = maskFor(job, s)) resources->setSelectionOverride(mask);
-    auto *strategy = new SeededStroke(quint32(s["seed"].toDouble()), resources);
 
     QVector<KisPaintInformation> pens;
     for (const auto &v : s["pens"].toArray()) {
@@ -156,6 +157,14 @@ void paintStroke(Job &job, const QJsonObject &s)
                                     p[3].toDouble(), p[4].toDouble(), 0, 0, 1, p[5].toDouble(), 0);
     }
     need(!pens.isEmpty(), "a stroke needs at least one point");
+
+    // Without a start, Krita counts the way from the corner of the picture to the first point as part of the stroke.
+    double direction = 0;
+    for (const auto &p : pens)
+        if (p.pos() != pens[0].pos()) { direction = KisAlgebra2D::directionBetweenPoints(pens[0].pos(), p.pos(), 0); break; }
+    const KisDistanceInformation startsHere(pens[0].pos(), direction);
+    auto *strategy = new SeededStroke(quint32(s["seed"].toDouble()), resources, startsHere);
+
     KisStrokeId id = job.hidden->startStroke(strategy);
     if (pens.size() == 1) job.hidden->addJob(id, new FreehandStrokeStrategy::Data(0, pens[0]));
     for (int i = 1; i < pens.size(); ++i)
