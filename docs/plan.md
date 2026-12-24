@@ -216,7 +216,7 @@ Returns a picture. `area` zooms in on `[x, y, width, height]`. `layers` shows on
 brushes(search=None, name=None)
 brushes(name="c) Pencil-3 Large 4B")
 ```
-With `search`, returns matching brush names with their engine. With `name`, returns its card (text and picture), and every setting with its current value. Common settings have plain names, such as `size`, `spacing`, `opacity` and `size_by_pressure`. All others keep Krita's own names.
+With `search`, returns matching brush names with their engine. With `name`, returns its card (text and picture), and every setting with its current value. Common settings have plain names, such as `size`, `spacing`, `opacity`, `scatter`, `blend` and `size_by_pressure`. All others keep Krita's own names.
 
 ```python
 make_brush(name, base, tip=None, texture=None, settings=None)
@@ -329,12 +329,12 @@ The test sheet also shows one long, even stroke, where a repeating pattern is ea
 
 **Thick paint, bristles, and paint that runs out.** The installed Krita has these built in, and `make_brush` gives them plain names:
 
-- **Thickness.** With `"relief": 0.8`, the tip picture is read as a height map: its light parts become ridges that catch the light, and its dark parts become furrows. `"over_thick": "add"` builds new paint on top of the old ridges, and `"replace"` flattens them first. Six thick-paint brushes, such as `m)_RGBA_04_Impasto`, are already installed and make a good `base`.
+- **Thickness.** With `"relief": 0.8`, the tip picture is read as a height map: its light parts become ridges that catch the light, and its dark parts become furrows. Six thick-paint brushes, such as `m)_RGBA_04_Impasto`, are already installed and make a good `base`. With a base that also smears paint, such as `i)_Wet_Paint`, the new stroke reacts to the paint that is there: `"over_thick": "add"` builds on the old ridges, and `"replace"` flattens them first.
 - **Amount of paint.** Any setting can follow something along the stroke. The name says which: `size_by_pressure`, `opacity_by_distance`, `relief_by_speed`, `angle_by_direction`, `size_by_random`, and so on. The value is a curve. `"opacity_by_distance": "0,1; 0.7,0.8; 1,0"` makes the paint run out at the end of a stroke, and `relief_by_pressure` makes a firm stroke leave more paint.
 - **Bristles.** A brush based on Krita's bristle engine paints with many separate hairs. `"paint_load"` says how much paint they hold, `"bristles"` how dense they are, and `"soak"` lets them pick up color that is already there.
 
 ```python
-make_brush(name="loaded oil", base="m)_RGBA_04_Impasto",
+make_brush(name="loaded oil", base="i)_Wet_Paint",
            tip=["images/ridge-1.png", "images/ridge-2.png", "images/ridge-3.png"],
            settings={"relief": 0.8, "over_thick": "add", "relief_by_pressure": "0,0.2; 1,1",
                      "opacity_by_distance": "0,1; 0.7,0.8; 1,0", "angle_by_direction": "0,0; 1,1"})
