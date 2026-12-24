@@ -13,7 +13,7 @@ None at the moment.
 - **Q3, 24 December 2026.** After step 5, the new server simply replaces the old one, in one restart of Krita.
 - **Q5, 24 December 2026.** The code is on GitHub, in the private repository `krita-mcp`. Commits are pushed there.
 - **Q4, 24 December 2026.** Agents reproduce eight pictures in different styles that Codex makes from detailed prompts. Well-known artworks are not used, because a model could draw them from memory. `evaluation.md` has the tasks, scores, and rules against tuning to the test; `evaluation-prompts.md` has the prompts.
-- **24 December 2026.** Brush-making is tested early, in step 3, and a brush can have several tips.
+- **24 December 2026.** Brush-making is tested early, in step 3, and a brush can have several tips, relief, bristles and a limited amount of paint.
 
 ## What was checked on this Mac (24 December 2026)
 
@@ -118,8 +118,8 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - *You see:* the demo of step 2 in `plan.md`.
 
 **Step 3. Make brushes and test the art early** (needs 2, uses `evaluation.md`)
-- 3.1 `core_brush` with one tip, several tips and a texture. *Done when* five very different brushes are copied and changed correctly.
-- 3.2 `brushes` and `make_brush`. *Done when* a brush made from three Codex pictures shows no repeating pattern in a long stroke.
+- 3.1 `core_brush` with one tip, several tips, a texture, relief, and settings that follow pressure, distance, speed or direction. *Done when* five very different brushes are copied and changed correctly: a pencil, a thick-paint brush, a bristle brush, a watercolour brush and a stamp.
+- 3.2 `brushes` and `make_brush`. *Done when* a brush made from three Codex pictures shows no repeating pattern in a long stroke, and a loaded oil brush leaves ridges and runs out of paint.
 - 3.3 Codex makes the eight pictures from `evaluation-prompts.md`, and each is checked. A separate agent writes the prompts for the four hidden ones.
 - 3.4 A fresh agent reproduces A1 to A7 and does tasks B1 and B2.
 - 3.5 A1, A4 and A5 twice: once with the installed brushes only, once with brushes the agent makes itself.

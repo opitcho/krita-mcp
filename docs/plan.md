@@ -216,13 +216,13 @@ Returns a picture. `area` zooms in on `[x, y, width, height]`. `layers` shows on
 brushes(search=None, name=None)
 brushes(name="c) Pencil-3 Large 4B")
 ```
-With `search`, returns matching brush names with their engine. With `name`, returns its card (text and picture), and every setting with its current value. Common settings have plain names, such as `size`, `spacing`, `opacity` and `size_curve`. All others keep Krita's own names.
+With `search`, returns matching brush names with their engine. With `name`, returns its card (text and picture), and every setting with its current value. Common settings have plain names, such as `size`, `spacing`, `opacity` and `size_by_pressure`. All others keep Krita's own names.
 
 ```python
 make_brush(name, base, tip=None, texture=None, settings=None)
 make_brush(name="tree bark", base="soft graphite",
            tip=["images/bark-1.png", "images/bark-2.png", "images/bark-3.png"],
-           settings={"spacing": 0.3, "size_curve": "0,0.3; 1,1", "tip_order": "random"})
+           settings={"spacing": 0.3, "size_by_pressure": "0,0.3; 1,1", "tip_order": "random"})
 ```
 Makes a new brush, or a new version of one that agents made. An agent can do this in the middle of a drawing. `tip` takes one picture or a list. Installed brushes cannot be overwritten. Returns the test sheet, the settings that differ from `base`, and any setting that has no effect because its option is off in this brush.
 
@@ -327,6 +327,21 @@ An agent can start from three things: any existing brush (`base`), pictures (`ti
 
 The test sheet also shows one long, even stroke, where a repeating pattern is easiest to see. The agent compares the sheet with its reference, changes one or two settings, and calls `make_brush` again with the same name. Drawings keep the exact version they were painted with, so a new version does not change old strokes.
 
+**Thick paint, bristles, and paint that runs out.** The installed Krita has these built in, and `make_brush` gives them plain names:
+
+- **Thickness.** With `"relief": 0.8`, the tip picture is read as a height map: its light parts become ridges that catch the light, and its dark parts become furrows. `"over_thick": "add"` builds new paint on top of the old ridges, and `"replace"` flattens them first. Six thick-paint brushes, such as `m)_RGBA_04_Impasto`, are already installed and make a good `base`.
+- **Amount of paint.** Any setting can follow something along the stroke. The name says which: `size_by_pressure`, `opacity_by_distance`, `relief_by_speed`, `angle_by_direction`, `size_by_random`, and so on. The value is a curve. `"opacity_by_distance": "0,1; 0.7,0.8; 1,0"` makes the paint run out at the end of a stroke, and `relief_by_pressure` makes a firm stroke leave more paint.
+- **Bristles.** A brush based on Krita's bristle engine paints with many separate hairs. `"paint_load"` says how much paint they hold, `"bristles"` how dense they are, and `"soak"` lets them pick up color that is already there.
+
+```python
+make_brush(name="loaded oil", base="m)_RGBA_04_Impasto",
+           tip=["images/ridge-1.png", "images/ridge-2.png", "images/ridge-3.png"],
+           settings={"relief": 0.8, "over_thick": "add", "relief_by_pressure": "0,0.2; 1,1",
+                     "opacity_by_distance": "0,1; 0.7,0.8; 1,0", "angle_by_direction": "0,0; 1,1"})
+```
+
+A brush uses one of Krita's engines, and not every engine has every setting. Bristles and relief, for example, belong to different engines. `make_brush` says which settings have no effect. The relief is painted light and dark, not real height, so the light always falls the way it does in the tip picture.
+
 We add no automatic hand wobble. In the pencil prototype, many light strokes placed on purpose looked better than one line with random wobble. `make-a-brush.md` shows this as an example.
 
 ## Several agents at once
@@ -377,6 +392,7 @@ These are possible later without changing the tools, because sections are stored
 - **Blending between sections:** two sections share a layer, or a smudge brush picks up paint from the layers below.
 - **Real watercolour:** another program that simulates water paints the wash, and the result comes back as a layer. Krita only imitates it.
 - **Pushing a drawing around, like Krita's liquify tool:** move the stored points and paint them again, so the strokes stay editable.
+- **Moving the light over thick paint:** the core stores real height beside the color, and lights it again.
 - **An optional hand wobble** for each stroke.
 - **Reacting in the middle of a stroke:** a stroke that continues over several calls.
 
