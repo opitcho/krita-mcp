@@ -154,10 +154,10 @@ open(doc="study.kra")
 Opens a file, or creates it if you give a size. Without `doc`, it lists the open files. Returns the size, frame rate, and every layer with its name, the area it covers and its stroke count.
 
 ```python
-save(doc, path=None, frames=None)
+save(doc, path=None, frames=None, layers=None, area=None)
 save(doc="study.kra", path="out/study.mp4", frames=[0, 48])
 ```
-Saves the `.kra`, or exports to the type in `path`: PNG, GIF or MP4. For video, it exports each frame and joins them with the `ffmpeg` that ships in Krita. When it overwrites a file, it keeps the previous version beside it. Returns the path.
+Saves the `.kra`, or exports to the type in `path`: PNG, GIF or MP4. `layers` and `area` export only a part of the drawing. For video, it exports each frame and joins them with the `ffmpeg` that ships in Krita. When it overwrites a file, it keeps the previous version beside it. Returns the path.
 
 ### Draw
 
@@ -172,7 +172,7 @@ Paints strokes in order. A point is `[x, y, pressure, tilt_x, tilt_y, millisecon
 - **Color and size:** `brush` sets them for the whole call, as in `{"name": "soft graphite", "size": 7, "color": "#2b2b2b", "opacity": 0.8}`. A stroke can override them. Without `brush`, the last brush used on that layer is used again.
 - **Removing strokes:** `replace=[3]` with an empty `strokes` list removes stroke 3. Numbers are never used twice, so a number always means the same stroke.
 - **An exact curve:** points leave the shape between them to the core. To decide it exactly, give an SVG path instead: `{"path": "M 512 340 C 530 310, 570 310, 597 331", "pressure": [0.2, 0.6, 0.3]}`. It uses document pixels. The pressure values are spread evenly along its length. To place one exactly, give pairs of position and pressure, as in `[[0, 0.2], [0.3, 0.6], [1, 0.3]]`, where 0 is the start and 1 is the end. `tilt` and `time` work the same way. The server first turns every path into plain lines and curves, so copying, turning and mirroring are exact. For a bend in animation, it cuts the curve into short pieces, so paths and points bend together. A line is one continuous path. Only a `fill` can have several parts, and it follows SVG's normal fill rule.
-- **An image among the strokes:** `{"image": "images/leaf.png", "at": [900, 420], "width": 300, "turn": 10, "opacity": 0.9, "clear_white": true}` puts a picture in the section. `at` is its centre, and `clear_white` makes a white background transparent. It has a number like any stroke, so it can be moved, copied, replaced or removed, and the agent can paint over it, smudge it or erase parts of it. The `.kra` keeps its own copy, so the drawing still works if the file is deleted.
+- **An image among the strokes:** `{"image": "images/leaf.png", "at": [900, 420], "width": 300}` puts a picture in the section, with its centre at `at`. It has a number like any stroke, so it can be copied, replaced or removed, and the agent can paint over it, smudge it or erase parts of it. "Working with images" below lists everything that can be done to it.
 - **Corners:** the line curves smoothly through its points. Give the same point twice to make a sharp corner, or set `"straight": true` for straight lines.
 - **Staying inside a shape:** `inside` takes a list of points, the name of another layer, or a black and white image, where dark means paint. Paint outside it is dropped. The shape is given to Krita as a selection, so smudging and erasing work inside it too.
 - **Moving or resizing a group:** copy the layer onto itself with `replace="all"`. The strokes are painted again, so they stay sharp and can still be edited.
@@ -234,6 +234,32 @@ krita(doc="study.kra", calls=[
     {"on": "layer:left/shade", "do": "setOpacity", "args": [180]}])
 ```
 Calls functions from Krita's Python API by name: layer order, opacity, blend mode, masks, selections, filters, vector shapes, text, sound, and placing pictures. `krita-methods.md` in the skill lists them, with short examples such as placing a reference or making white transparent. A later call can use an earlier result as `"$0"`, or an existing layer as `"layer:left/shade"`. File names start from the drawing folder. The core accepts only methods listed in `krita-methods.md`, so this is not a way to run code. It refuses window and application methods and paths outside the drawing folder. When it refuses a method, it returns the closest allowed names. Returns each result.
+
+## Working with images
+
+An image in a drawing is one entry of `strokes`, and all edits are settings of that entry:
+
+```python
+draw(doc="study.kra", layer="plant/leaf", strokes=[{
+    "image": "images/leaf.png",
+    "crop": [40, 60, 800, 600],                    # x, y, width, height in the image; or a list of points to cut out a shape
+    "clear": "#ffffff",                            # make this colour transparent, such as a white background
+    "mask": "images/leaf-mask.png",                # keep only what is dark in the mask
+    "at": [900, 420], "width": 300,                # position and size; give height too to stretch it
+    "turn": 10, "mirror": "x",                     # rotate and flip
+    "corners": [[760, 300], [1050, 320], [1040, 540], [770, 560]],   # or fit it to four corners, for perspective
+    "adjust": {"brightness": 0.1, "contrast": 0.2, "saturation": -0.3, "hue": 15, "blur": 2, "sharpen": 0},
+    "opacity": 0.9, "blend": "multiply"            # how it mixes with the paint below it
+}])
+```
+Only `image` is required. The edits are done in this order, from top to bottom.
+
+- **The original is never changed.** The `.kra` keeps a copy of it. To resize or crop again, the agent replaces the entry with new values, and the image is made again from the original, so it does not get blurry.
+- **Bringing an image in** means saving it in `images/`. The tools accept PNG, JPEG and WebP, and refuse files outside the drawing folder.
+- **Saving a result as a new image:** `save(path="images/part.png", layers=["plant/leaf"], area=[...])` exports a part of the drawing. Codex can then change that image, and the agent brings it back in.
+- **Other changes:** any Krita filter can be used on the whole layer with `krita`, and the smudge and eraser brushes work on an image as on paint.
+
+The server does the cropping, clearing, masking and color changes. The core then places, resizes and turns the image on the hidden copy of the layer.
 
 ## How each tool is implemented
 
@@ -319,7 +345,7 @@ Only frames where something changes are painted. Each frame is a separate reques
    - 300 strokes on a 2400 x 1600 layer are timed. If this takes more than about a second, corrections repaint only the changed area.
 
    *You see:* our stroke next to the same one from Python's `paintLine`, and the result of each test.
-2. **Draw and look.** Build the socket, `open`, `save`, `draw`, `strokes`, `undo`, `view` and `krita`. *You see:* an agent paints a named group, looks at it, and changes one stroke. Then it puts a generated image in a section and paints over it.
+2. **Draw and look.** Build the socket, `open`, `save`, `draw`, `strokes`, `undo`, `view` and `krita`. *You see:* an agent paints a named group, looks at it, and changes one stroke. Then it crops and resizes a generated image, puts it in a section and paints over it.
 3. **Test the art early.** An agent makes five small studies, only with our tools and the installed brushes: a pencil portrait, an ink drawing with thick and thin lines, a watercolour landscape, an oil study with blended colours, and a charcoal drawing with smudging. *You see:* each study next to its reference, and you judge them. What looks wrong decides what we fix before we go on.
 4. **Brushes.** Build `brushes` and `make_brush`. *You see:* the full example above, a picture card for each of the 146 active brushes, a brush made from a generated picture in your own brush list, and the weakest study of step 3 painted again.
 5. **Several agents.** Test the tools with agents working at the same time. *You see:* two agents painting one file, a third painting another, and the parent finishing a layer that a subagent left.
