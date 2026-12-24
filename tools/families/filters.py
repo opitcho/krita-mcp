@@ -39,8 +39,8 @@ def draw(name, where="behind", s=60, p=1, times=1):
 
 
 BRUSHES = {
-    "x) Filter Blur": dict(how=dict(times=3), sheet=60),
-    "x) Filter Sharpen": dict(how=dict(where="flower", p=.8), sheet=60),
+    "x) Filter Blur": dict(how=dict(times=3), sheet=15),
+    "x) Filter Sharpen": dict(how=dict(where="flower", p=.8), sheet=15),
 }
 for b in BRUSHES.values():
     b.update(what="", sets="", mix="", good="", weak="")

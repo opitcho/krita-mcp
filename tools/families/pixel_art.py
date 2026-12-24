@@ -2,7 +2,7 @@
 from . import rect
 
 TITLE, MOTIF = "Pixel art", "A potion bottle of 48 by 48 pixels, shown 14 times larger"
-INTRO = "Three brushes that leave whole pixels without soft edges: single pixels, a hard round tip, and a pattern. The same bottle, 48 pixels high, with each of them:"
+INTRO = "Three brushes that leave whole pixels without soft edges: single pixels, a hard round tip, and a pattern. The same bottle, 48 pixels high, with each of them. Points in the middle of a pixel, such as 10.5, hit exactly that pixel:"
 W, H, COLUMNS, ZOOM = 48, 48, 3, 14
 
 GLASS = [(17, 13, 14), (16, 14, 16), (15, 15, 18), (14, 16, 20), (13, 17, 22), (12, 18, 24), (11, 19, 26)] + [(10, y, 28) for y in range(20, 38)] + [(11, 38, 26), (12, 39, 24), (13, 40, 22), (15, 41, 18)]
@@ -47,9 +47,22 @@ def draw(name, kind="line", s=1):
 
 
 BRUSHES = {
-    "u) Pixel Art": dict(how=dict(kind="line"), sheet=4),
-    "u) Pixel Art Fill": dict(how=dict(kind="block"), sheet=12),
-    "u) Pixel Art Dithering": dict(how=dict(kind="pattern"), sheet=12),
+    "u) Pixel Art": dict(
+        how=dict(kind='line'), sheet=4,
+        what="Whole pixels of one colour, without soft edges.",
+        sets="Pressure and tilt do nothing. At size 1 a stroke is one pixel wide. At larger sizes the tip is round, with stepped edges. `opacity` works.",
+        mix="Covers completely. It picks up no paint from below.",
+        good="outlines, single pixels, fills row by row", weak="large round areas have stepped edges"),
+    "u) Pixel Art Fill": dict(
+        how=dict(kind='block'), sheet=12,
+        what="A hard, round tip without soft edges.",
+        sets="Pressure changes the width: two pixels at 0.2, nearly the full size at 0.9. Tilt does nothing.",
+        mix="Covers completely. It picks up no paint from below.",
+        good="filling areas quickly", weak="corners get round: a size of 5 leaves them out"),
+    "u) Pixel Art Dithering": dict(
+        how=dict(kind='pattern'), sheet=12,
+        what="A chessboard pattern: every second pixel is painted, the others stay as they are.",
+        sets="Pressure changes the width, not the pattern. The pattern keeps its place on the canvas, so strokes fit together. Tilt does nothing.",
+        mix="Two colours mix only for the eye. More layers change nothing, because they hit the same pixels. It picks up no paint from below.",
+        good="steps between two colours in pixel art", weak="shows as flat grey when the picture is not enlarged"),
 }
-for b in BRUSHES.values():
-    b.update(what="", sets="", mix="", good="", weak="")

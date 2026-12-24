@@ -18,6 +18,11 @@ def draw(name, s=52):
     return [("flat", None, [rect(0, 0, W, H, "#8080ff")]), ("button", {"size": s}, out + flat)]
 
 
-BRUSHES = {"w) Texture Normal Map": dict(how=dict(), sheet=60)}
-for b in BRUSHES.values():
-    b.update(what="", sets="", mix="", good="", weak="")
+BRUSHES = {
+    "w) Texture Normal Map": dict(
+        how=dict(), sheet=60,
+        what="A colour that stands for a direction. The colour of the brush does not matter.",
+        sets="The tilt decides the colour: blue-violet for an upright pen, towards red when it leans right, turquoise left, green up, purple-red down. More tilt gives a stronger colour. Pressure changes width and strength; at 1 the paint is solid.",
+        mix="It lays its own colour over the one below, half see-through at pressure 0.6. In a normal map only full pressure keeps the directions exact.",
+        good="bumps and grooves for 3D programs", weak="no use as a paint brush"),
+}
