@@ -21,7 +21,7 @@ foreach(h ${KRITA_HEADERS})
 endforeach()
 list(REMOVE_DUPLICATES DIRS)
 
-add_library(krita_core SHARED paint.cpp)
+add_library(krita_core SHARED paint.cpp frame.cpp)
 target_compile_definitions(krita_core PRIVATE QT_NO_KEYWORDS)
 target_compile_options(krita_core PRIVATE -fno-operator-names -Wno-everything -F${FW})
 target_include_directories(krita_core PRIVATE ${GEN} ${SOURCES_DIR}/krita/libs ${DIRS})

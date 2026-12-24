@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Runs a Python file inside a test Krita and prints its output. usage: run.py <file> [name]"""
-import json, socket, sys
+import json, pathlib, socket, sys
+
+HERE = pathlib.Path(__file__).resolve().parent
 
 def run(source, name="a", timeout=50):
     s = socket.socket(socket.AF_UNIX); s.settimeout(timeout); s.connect(f"/tmp/krita-core-dev-{name}.sock")
@@ -8,4 +10,5 @@ def run(source, name="a", timeout=50):
     return json.loads(s.makefile().readline())
 
 if __name__ == "__main__":
-    print(run(open(sys.argv[1]).read(), *sys.argv[2:]), end="")
+    base = f"REPO = {str(HERE.parent.parent)!r}\n" + (HERE / "core_base.py").read_text()
+    print(run(base + open(sys.argv[1]).read(), *sys.argv[2:]), end="")

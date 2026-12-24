@@ -158,6 +158,28 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - 7.3 The four hidden pictures and task B3, by a fresh agent
 - 7.4 Your own target picture and clip
 
+## Results so far
+
+**Step 1, 24 December 2026, in the test Krita:**
+
+| Test | Result |
+|---|---|
+| 1.1 library compiles against the installed Krita and loads | yes, without building Krita |
+| 1.2 stroke with pressure and tilt on a hidden copy | yes |
+| 1.3 one call is one step for undo and redo | yes |
+| 1.4 a stroke arrives while the user draws | nothing freezes (longest pause 28 ms). It is placed after the button is released, and undo takes back the agent's stroke first, then the user's. Tested with simulated mouse events; still to be tried with a real pen |
+| 1.5 the same 50 strokes, three times | identical pixels |
+| 1.6 a stroke on frame 12 while frame 0 is shown | only frame 12 changes, and undo works |
+| 1.7 300 strokes on 2400 x 1600 | 1.3 to 1.6 seconds, so corrections must repaint only the changed area. Starting a call keeps the main thread busy for 0.2 to 0.4 seconds, so it must be split into slices |
+
+What was different from the plan: Qt refuses to seed its shared random generator, so the library writes its state directly. A stroke needs Krita's update job before it ends, otherwise nothing is painted. If the size check of 1.1 is not possible from outside, the version check and these tests take its place.
+
+**From the brush handoff written after the Paris drawings:**
+
+- Those three pictures used 13,308 strokes in 61 calls. One picture is about 4,400 strokes, so a section must stay small enough to repaint, and one of these stroke plans becomes a speed test.
+- A tip picture can mean two things: in ordinary tips dark is paint, in height maps black is no paint and white is the highest ridge. `make_brush` must be told which one it gets, and never guess.
+- Long curves with dense and sparse points are compared for seams and repeated starts.
+
 ## What can be done at the same time
 
 Four lanes, each with its own agent, its own folders in the repository, and its own test Krita if it needs one. One more agent puts the finished pieces together and runs all tests.
