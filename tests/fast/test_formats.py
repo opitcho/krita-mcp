@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 import copy, json, pathlib
 import pytest
 from common import formats as f

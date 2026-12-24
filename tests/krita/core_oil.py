@@ -70,7 +70,11 @@ for x0 in (80, 250):
     cover = [sum(px(b, 1500, x, y)[3] for x in range(x0 + s, x0 + s + 20) for y in range(150, 250)) / 20 / 100 for s in (100, 600, 1000, 1190)]
     expect(min(cover[:2]) > 235 and cover[1] > cover[2] > cover[3] and cover[3] < 25, f"the paint runs out from x={x0}: {[round(v) for v in cover]}")
 
-# 5. the comparison
+# 5. the same stroke twice gives the same pixels
+twice = [painted(NAME, [stroke(pts(lambda u: (100 + 1200 * u, 200 + 60 * math.sin(6 * u))), preset=NAME, size=120, seed=7)])[2] for _ in range(2)]
+expect(twice[0] == twice[1], "the oil brush repeats itself exactly")
+
+# 6. the comparison
 def scene(name, k):
     s = lambda f, size, color, seed, n=200, p=lambda u: .8: stroke(pts(f, n, p), preset=name, size=size * k, color=color, seed=seed)
     items = [s(lambda u: (90 + 1000 * u, 90), 110, "#b8452a", 1, 400),

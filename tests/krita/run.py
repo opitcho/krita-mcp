@@ -4,7 +4,7 @@ import json, pathlib, socket, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 
-def run(source, name="a", timeout=50):
+def run(source, name="a", timeout=110):
     s = socket.socket(socket.AF_UNIX); s.settimeout(timeout); s.connect(f"/tmp/krita-core-dev-{name}.sock")
     s.sendall(json.dumps(source).encode() + b"\n")
     return json.loads(s.makefile().readline())

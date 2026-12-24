@@ -50,7 +50,21 @@ These are the plugin's tools. They are smaller than the MCP tools: the server ch
   - `{"kind": "fill", "contours": [[[x, y], ...], ...], "color": "#d8d2c4", "opacity": 1, "soften": 12}`, non-zero fill rule
   - `{"kind": "image", "png": "<path>", "matrix": [a, b, c, d, e, f], "opacity": 1, "blend": "normal"}`. The matrix maps image pixels to document pixels.
 
-Replies, always JSON: `core_paint` gives `{"job": 7}`; `core_place(7)` gives `{"done": false}` or `{"done": true, "area": [...], "snapshot": 12}`; every function can give `{"error": "..."}`. Every reply is freed with `core_free`.
+- `area`: optional `[x, y, width, height]`, used with `clear`. Only this region is cleared, painted and placed. The items must be all strokes that touch the region. This makes correcting one stroke fast.
+
+`soften` is how many pixels the edge fades on each side.
+
+Replies, always JSON. Every function can give `{"error": "..."}`, and every reply is freed with `core_free`.
+
+| Function | Reply |
+|---|---|
+| `core_paint(job)` | `{"job": 7}` |
+| `core_place("[7, 8]")` | `{"done": false}`, also with `"busy": true` while the user draws, or `"again": true` when the layer changed and the job is painted again. At the end `{"done": true, "areas": [[x, y, w, h], ...], "snapshots": [12, 13]}`, in the order of the jobs |
+| `core_cancel(7)` | `{"cancelled": 7}` |
+| `core_snapshot(doc, layer, frame, action, id)` | action `keep` gives `{"done": true, "snapshot": 14}`; `restore` puts the pixels back as one step for undo; `drop` frees them |
+| `core_frame(doc, layer, frame, action)` | action `blank`, `copy` or `remove`; `{"done": true, "frame": 12}` |
+
+Call `core_place` every few milliseconds until it is done: each call also hands the next items to Krita, for at most about 14 ms. All jobs of one call are placed as one step for undo, or none is.
 
 ## 3. Stored strokes
 

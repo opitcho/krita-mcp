@@ -42,6 +42,7 @@ for base, change in CASES:
     a, b = alpha(old), alpha(new)
     expect(max(b) > 20 and a != b, f"{base}: the copy paints, and paints something else")
     expect(presets(name=base)["brush"]["settings"] == before, f"{base}: the original is untouched")
+    expect(alpha(paint_with(r["name"], size)[1]) == b, f"{base}: the copy repeats itself exactly")
     unused = {"c)": {"relief"}, "m)": {"MaskingBrush/Preset/FlowValue"}, "d)": {"relief", "spacing"}, "j)": {"mix_with", "scatter"}, "z)": {"ScatterValue"}}[base[:2]]
     expect(set(r["no_effect"]) == unused, f"{base}: no effect is reported for {sorted(unused)}, got {sorted(r['no_effect'])}")
     middle = lambda x: sum(b[y * W + x] for y in range(100, 200))
@@ -52,4 +53,8 @@ for base, change in CASES:
         expect(sum(middle(x) for x in range(150, 250)) > 10 * max(1, sum(middle(x) for x in range(700, 800))), f"{base}: the paint runs out")
     if base[0] == "z":
         rows = [x for x in range(W) if middle(x)]; expect(0 < len(rows) < 700, f"{base}: single stamps with gaps ({len(rows)} columns)")
+for base in ("b) Basic-5 Size", "i) Wet Paint"):                 # several tips at random, in both engines that use them most
+    name = brush(name="random tips", base=base, tip=dots, tip_is="ink", settings={"spacing": .5})["name"]
+    first, second = [bytes(paint_with(name, 60)[1].pixelData(0, 0, W, H)) for _ in range(2)]
+    expect(first == second and max(first), f"{base}: three random tips repeat exactly")
 print("FAILED:" if failed else "all ok", failed or "")
