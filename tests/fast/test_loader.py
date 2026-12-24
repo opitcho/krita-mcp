@@ -78,6 +78,19 @@ def test_a_dropped_or_refused_call_is_cancelled(library):
     assert one.cancelled() == [7, 8] and not one.alive
 
 
+def test_a_layer_that_changed_is_not_painted_over(library):
+    one = library(core_paint=[b'{"job": 7}', b'{"job": 8}'], core_place=[b'{"done": false, "again": true}'])
+    with pytest.raises(loader.Again):
+        run(loader.paint([{}]))
+
+    def changed():
+        yield
+        return False
+    with pytest.raises(loader.Again):
+        run(loader.paint([{}], unchanged=changed))
+    assert one.cancelled() == [7, 8]
+
+
 def test_after_an_error_the_library_has_dropped_the_jobs(library):
     one = library(core_paint=[b'{"job": 7}'], core_place=[b'{"error": "the layer is gone"}'])
     with pytest.raises(ToolError, match="layer is gone"):

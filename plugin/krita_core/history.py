@@ -78,6 +78,28 @@ def state(doc, node, trusted=False):
     return empty, checksum
 
 
+def unchanged(doc, plans):
+    """For loader.paint: do these layers, as (node, checksum, frame), still have the pixels they had? Without this,
+    a stroke of the user could be wiped out by a call that paints the whole layer again."""
+    def look():
+        for node, before, frame in plans:
+            known = seen_frames.get(key(doc, node))
+            if store.combined((yield from store.digests(doc, node, known if node.animated() else None, frame))) != before:
+                return False
+        return True
+    return look
+
+
+def on_new_pixels(work):
+    """A generator: run `work`, and run it again from the start when the user changed the layer in the meantime."""
+    for _ in range(3):
+        try:
+            return (yield from work())
+        except loader.Again:
+            yield "waiting"
+    raise ToolError("The user is changing this layer all the time, so nothing was placed. Try again later.")
+
+
 def painted(doc, node, step, in_sync, strokes, made, frame=None):
     """A generator: after painting, store the strokes and remember the moment and the step. Returns the numbers."""
     known = seen_frames.get(key(doc, node)) if frame is not None else None

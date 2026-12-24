@@ -265,3 +265,28 @@ def test_no_personal_paths_in_the_plugin():
     for file in pathlib.Path(paths.__file__).parent.glob("*.py"):
         text = file.read_text()
         assert text.startswith("# SPDX-License-Identifier: GPL-3.0-or-later") and "/Users/" not in text, file
+
+
+def test_the_drawing_folder_comes_from_the_environment_or_the_shared_file(tmp_path, monkeypatch):
+    from common import config
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("KRITA_CORE_DRAWINGS", raising=False)
+    assert config.drawings() is None
+    with pytest.raises(ToolError, match="no drawing folder"):
+        paths.folder()
+    file = pathlib.Path(config.file())
+    file.parent.mkdir(parents=True)
+    (tmp_path / "art").mkdir()
+    file.write_text('{"drawings": "~/art"}')
+    assert paths.folder() == str((tmp_path / "art").resolve())
+    file.write_text('{"drawings": "~"}')                                    # never the whole home folder
+    with pytest.raises(ToolError):
+        paths.folder()
+    monkeypatch.setenv("KRITA_CORE_DRAWINGS", str(tmp_path / "art"))
+    assert config.drawings() == str(tmp_path / "art")
+
+
+def test_the_skill_page_is_up_to_date():
+    from tools import krita_methods
+    page = (pathlib.Path(__file__).parents[2] / "skill/krita-methods.md").read_text()
+    assert page.split(krita_methods.START)[1].split(krita_methods.END)[0] == f"\n{krita_methods.page()}"

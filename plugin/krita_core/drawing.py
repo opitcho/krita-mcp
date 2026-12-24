@@ -99,7 +99,7 @@ def draw(session, doc, layer, strokes=None, brush=None, replace=None, inside=Non
     node, made_layers = section_layer(doc, layer)
     try:
         yield from nodes.idle(doc)
-        return (yield from _draw(doc, node, new, replace, frame))
+        return (yield from history.on_new_pixels(lambda: _draw(doc, node, new, replace, frame)))
     except BaseException:
         remove_layers(doc, made_layers)         # a call that fails changes nothing
         raise
@@ -126,8 +126,11 @@ def _draw(doc, node, new, replace, frame):
     step.area = painting.in_canvas(doc, painting.covers([*gone, *new]))
     painted = yield from painting.items(doc, to_paint)
     step.new_frames = yield from need_frame(doc, node, frame)
+    if step.new_frames:                         # the layer has another checksum now, although nothing was painted
+        _, before = yield from history.state(doc, node)
     try:
-        answer = yield from loader.paint([painting.job(doc, node, frame, painted, clear, area)], paused)
+        answer = yield from loader.paint([painting.job(doc, node, frame, painted, clear, area)], paused,
+                                         history.unchanged(doc, [(node, before, frame)]))
     except BaseException:
         if doc.width():
             for one in step.new_frames:
@@ -199,6 +202,10 @@ def frame(session, doc, layer, action, frame=None, strokes=None):
         raise ToolError(loader.reason)
     refuse_locked(node)
     yield from nodes.idle(doc)
+    return (yield from history.on_new_pixels(lambda: _frame(doc, node, layer, action, frame, strokes)))
+
+
+def _frame(doc, node, layer, action, frame, strokes):
     in_sync, before = yield from history.state(doc, node, trusted=True)
     step = begin(doc, node, before, in_sync)
     stored, made, _ = step.strokes

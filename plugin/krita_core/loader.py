@@ -6,8 +6,8 @@ removed when Krita closes normally. If the file is there at the next start, Krit
 the library stays off until the user turns it on again in the Agent panel.
 
     call("core_paint", {"doc": ..., "layer": ..., "items": [...]})   -> {"job": 7}
-    call("core_place", [7, 8])  -> {"done": False}, with "busy" while the user draws and "again" when it is
-                                   painted again, or {"done": True, "areas": [...], "snapshots": [12, 13]}
+    call("core_place", [7, 8])  -> {"done": False}, with "busy" while the user draws and "again" when the
+                                   layer has changed, or {"done": True, "areas": [...], "snapshots": [12, 13]}
     call("core_cancel", 7)      -> {...}
     call("core_snapshot", doc_id, layer_id, 0, "restore", 12)        "keep", "restore" or "drop"
     call("core_frame", doc_id, layer_id, 12, "blank")                -> {"done": True, "frame": 12}
@@ -144,16 +144,24 @@ def when_free(function, *args):
     return answer
 
 
-def paint(jobs, paused=lambda: False):
+class Again(Exception):
+    """The user changed the layer while it was painted. Nothing was placed: look at the layer again first."""
+
+
+def paint(jobs, paused=lambda: False, unchanged=None):
     """A generator: paint jobs of one drawing, place them together, and return the last answer.
 
-    While `paused()` is true nothing is placed, because core_place is not called.
+    While `paused()` is true nothing is placed, because core_place is not called. `unchanged` is a
+    generator function. It runs when the library has its copies, and returns whether the layers still
+    are what the jobs were made for.
     """
     numbers = []
     try:
         for job in jobs:
             numbers.append(call("core_paint", job)["job"])
             yield "painting"
+        if unchanged and not (yield from unchanged()):
+            raise Again
         while True:
             state = "painting"
             if not paused():
@@ -162,6 +170,8 @@ def paint(jobs, paused=lambda: False):
                 if answer["done"]:
                     return answer
                 numbers = asked
+                if answer.get("again"):
+                    raise Again
                 state = "ready" if answer.get("busy") else "painting"
             yield state
     finally:

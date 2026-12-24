@@ -97,6 +97,8 @@ def krita():
     shell("stop")
     shutil.rmtree(DRAWINGS, ignore_errors=True)
     DRAWINGS.mkdir(parents=True)
+    for file in HOME.rglob("*-autosave.kra"):       # Krita would ask what to do with them, and wait for an answer
+        file.unlink()
     settings = HOME / "Library/Preferences/kritarc"
     settings.parent.mkdir(parents=True, exist_ok=True)
     settings.write_text(f"AutoSaveInterval={AUTOSAVE}\n\n[python]\nenable_krita_core=true\nenable_krita_core_dev=true\n")

@@ -30,7 +30,7 @@ def edit(session, doc, what, group=None, matrix=None, corners=None, mask=None, a
         _check_group(doc, items, group)
     call = history.new_call()
     if matrix is not None or corners is not None:
-        yield from _move(doc, call, items, leaves, matrix, corners)
+        yield from history.on_new_pixels(lambda: _move(doc, call, items, leaves, matrix, corners))
     if any(v is not None for v in (mask, adjust, opacity, blend, group)):
         watched = any(path == nodes.path_of(doc) for _, path in changes.seen)
         before = (yield from changes.look(doc)) if watched else None
@@ -105,7 +105,8 @@ def _move(doc, call, items, leaves, matrix, corners):
         plans.append((node, step, by_strokes, new, made, frames))
     selections = [(one, one.selection()) for one in _crops_of(items)]
     selections = [(one, old, assets.moved_selection(old, rows, nodes.rectangle(doc.bounds()))) for one, old in selections if old]
-    placed = yield from loader.paint(jobs, drawing.paused)
+    same = history.unchanged(doc, [(node, step.before, frame) for node, step, _, _, _, frames in plans for frame in frames])
+    placed = yield from loader.paint(jobs, drawing.paused, same)
     snapshots = iter(placed["snapshots"])
     for node, step, by_strokes, new, made, frames in plans:
         step.snapshots = [(frame, next(snapshots)) for frame in frames]

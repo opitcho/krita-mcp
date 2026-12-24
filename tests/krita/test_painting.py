@@ -15,6 +15,7 @@ from PIL import Image
 
 PENCIL = "c) Pencil-2"
 PLAIN = "b) Basic-1"
+PIXEL = "b) Basic-5 Size"       # its engine can repaint a part of a layer alone; for the others the whole layer is painted
 
 
 class Agent:
@@ -98,7 +99,7 @@ def line(n):
 
 @pytest.mark.usefixtures("krita")
 class TestPainting:
-    @pytest.mark.parametrize("brush", [PENCIL, PLAIN])
+    @pytest.mark.parametrize("brush", [PENCIL, PIXEL])
     def test_300_strokes_then_one_replaced_then_undo(self, brush):
         async def test(agent):
             made = await agent("draw", layer="left/edge", strokes=[line(n) for n in range(300)],
@@ -106,6 +107,8 @@ class TestPainting:
             assert made["strokes"] == list(range(300))
             before, cells = pixels(agent, "left/edge")
             assert len(cells) > 600
+            in_parts = in_krita(f"from krita_core import brushes; result = brushes.repaints_in_parts(brushes.find(None, {brush!r}))")
+            assert in_parts == (brush == PIXEL)
             changed = line(137)
             changed["points"][1][1] += 12
             new = await agent("draw", layer="left/edge", replace=[137], strokes=[{**changed, "color": "#c03020"}])
@@ -316,7 +319,35 @@ class TestPainting:
             assert found["changed"] == ["Background"] and found["area"] == [580, 280, 50, 50]
         with_agent(test)
 
-    def test_an_oil_brush_from_three_height_pictures(self):
+    def test_an_agent_designs_a_brush_in_two_versions(self):
+        """Its own tip and texture, a look at the test sheet, one setting changed, and then it paints."""
+        (DRAWINGS / "images").mkdir(exist_ok=True)
+        tip = Image.new("L", (80, 80), 255)
+        for x, y in ((10, 12), (30, 50), (52, 20), (60, 60)):
+            tip.paste(0, (x, y, x + 9, y + 14))
+        tip.save(DRAWINGS / "images/marks.png")
+        Image.effect_noise((128, 128), 90).save(DRAWINGS / "images/grain.png")
+
+        async def test(agent):
+            async def make(**how):
+                answer = await agent.client.call_tool("make_brush", how)
+                assert not answer.is_error, answer.content[0].text
+                sheet = [c for c in answer.content if c.type == "image"][0]
+                return json.loads(answer.content[0].text), Image.open(io.BytesIO(base64.b64decode(sheet.data))).convert("L")
+            first, sheet = await make(name="dry rake", base=PIXEL, tip="images/marks.png", tip_is="ink", texture="images/grain.png",
+                                      settings={"size": 40, "spacing": 0.1, "opacity_by_pressure": "0,0.1; 1,1"})
+            second, changed = await make(name="dry rake", base="dry rake", settings={"spacing": 1.5})
+            assert (first["name"], second["name"]) == (f"dry rake@{first['version']}", f"dry rake@{first['version'] + 1}")
+            assert second["changed"]["spacing"] == [0.1, 1.5]
+            paint_on = lambda image: sum(1 for v in image.tobytes() if v < 200)
+            assert paint_on(sheet) > 1.5 * paint_on(changed) > 1000          # single marks instead of a line
+            made = await agent("draw", layer="a", strokes=[{"points": [[50, 100], [500, 100]]}, {**line(65), "brush": first["name"]}], brush={"name": "dry rake"})
+            found = (await agent("strokes", layer="a"))["strokes"]
+            assert made["strokes"] == [0, 1] and [s["brush"] for s in found] == [second["name"], first["name"]]
+            assert len(pixels(agent, "a")[1]) > 20
+        with_agent(test, 1200, 400)
+
+    def test_a_height_tip_from_three_pictures(self):
         """Made and used through the server. The brush is copied into the drawing, which then works without it."""
         (DRAWINGS / "images").mkdir(exist_ok=True)
         for i in range(3):                                                  # ridges along the tip, with a black margin
@@ -335,7 +366,7 @@ class TestPainting:
             made = json.loads(answer.content[0].text)
             assert made["name"] == f"test oil@{made['version']}" and "bristles" in made["no_effect"] and "relief" in made["changed"]
             sheet = Image.open(io.BytesIO(base64.b64decode([c for c in answer.content if c.type == "image"][0].data))).convert("L")
-            assert sheet.getextrema()[0] < 90 and sum(1 for v in sheet.resize((100, 64)).getdata() if v < 200) > 500
+            assert sheet.getextrema()[0] < 90 and sum(1 for v in sheet.resize((100, 64)).tobytes() if v < 200) > 500
             again = await agent.client.call_tool("make_brush", {"name": "test oil", "base": made["name"], "settings": {"size": 60}})
             newest = json.loads(again.content[0].text)["name"]
             assert newest == f"test oil@{made['version'] + 1}"
