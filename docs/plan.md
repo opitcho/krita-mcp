@@ -248,7 +248,7 @@ A parent draws one file with two subagents:
 4. `undo` works on one layer, so it leaves the other folder alone.
 5. If a subagent stops, the parent reads its layers with `strokes` and continues, or gives them to another agent.
 
-**Each call that changes a layer is atomic.** All its strokes are painted, or none are: if something fails partway, the core puts the layer back as it was and returns the error. Two calls never mix, even on the same layer, and `view` never shows a half-painted call. One call is also one `undo` step. There are no locks, and an agent never has to reserve a layer.
+**Each call that changes a layer is atomic.** All its strokes are painted, or none are: if something fails partway, the core puts the layer back as it was and returns the error. Two calls never mix, even on the same layer, and `view` never shows a half-painted call. One call is also one `undo` step. There are no locks, and an agent never has to reserve a layer. The one exception is `animate`: each frame is atomic, not the whole call, so a long animation does not hold up the other agents. If it fails, it says which frames are done.
 
 **The server does not check who draws where.** It cannot tell subagents apart, because they share one connection. Agents are trusted to keep to the layers they were given, and the skill says so. If one draws on the wrong layer, `undo` on that layer takes it back. Actions on the whole file, such as resizing it, are left to the parent.
 
