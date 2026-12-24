@@ -12,7 +12,7 @@ None at the moment.
 - **Q2, 24 December 2026.** Agents may save files they created without asking. They save Oscar's own files only when he asks. The previous version is always kept.
 - **Q3, 24 December 2026.** After step 5, the new server simply replaces the old one, in one restart of Krita.
 - **Q5, 24 December 2026.** The code is on GitHub, in the private repository `krita-mcp`. Commits are pushed there.
-- **Q4, 24 December 2026.** Agents reproduce real drawings in many styles, instead of five pictures made for the test. `evaluation.md` has the pictures, tasks, scores, and rules against tuning to the test.
+- **Q4, 24 December 2026.** Agents reproduce eight pictures in different styles that Codex makes from detailed prompts. Well-known artworks are not used, because a model could draw them from memory. `evaluation.md` has the tasks, scores, and rules against tuning to the test; `evaluation-prompts.md` has the prompts.
 
 ## What was checked on this Mac (24 December 2026)
 
@@ -117,7 +117,7 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - *You see:* the demo of step 2 in `plan.md`.
 
 **Step 3. Test the art early** (needs 2, uses `evaluation.md`)
-- 3.1 Save the reference pictures. A separate agent, or Oscar, chooses the four hidden ones.
+- 3.1 Codex makes the eight pictures from `evaluation-prompts.md`, and each is checked. A separate agent writes the prompts for the four hidden ones.
 - 3.2 A fresh agent reproduces A1 to A7 and does tasks B1 and B2
 - 3.3 At most three rounds of fixes. Each fix must help more than one picture, and everything is run again.
 - **Gate 2:** Oscar scores the results. Five of the seven pictures get 3 or more for "made by hand".
