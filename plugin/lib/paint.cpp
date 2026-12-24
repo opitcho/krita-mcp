@@ -47,6 +47,7 @@ struct Job {
     KisImageSP hidden;
     KisPaintLayerSP copy;
     KisSelectionSP inside;     // null: paint everywhere
+    QMap<QString, KisSelectionSP> masks;    // masks of single items, by path
     QRect only;                // empty: the whole layer. Otherwise only this area changes
     int next = 0;              // the first item that was not handed to Krita yet
 };
@@ -89,6 +90,29 @@ KisPaintOpPresetSP presetNamed(const QString &name)
     return cache.value(name)->clone().dynamicCast<KisPaintOpPreset>();
 }
 
+// Dark means paint.
+KisSelectionSP readMask(const QString &path, KisImageSP image)
+{
+    QImage mask = QImage(path).convertToFormat(QImage::Format_Grayscale8);
+    need(!mask.isNull(), "the mask cannot be read");
+    need(mask.size() == image->size(), "the mask must have the size of the document");
+    mask.invertPixels();
+    KisSelectionSP selection = new KisSelection();
+    for (int y = 0; y < mask.height(); ++y)
+        selection->pixelSelection()->writeBytes(mask.constScanLine(y), 0, y, mask.width(), 1);
+    selection->updateProjection();
+    return selection;
+}
+
+// An item can have a mask of its own, because the strokes of a layer were painted in different calls.
+KisSelectionSP maskFor(Job &job, const QJsonObject &item)
+{
+    const QString path = item["inside"].toString();
+    if (path.isEmpty()) return job.inside;
+    if (!job.masks.contains(path)) job.masks[path] = readMask(path, job.hidden);
+    return job.masks[path];
+}
+
 void paintStroke(Job &job, const QJsonObject &s)
 {
     KisPaintOpPresetSP preset = presetNamed(s["preset"].toString());
@@ -106,7 +130,7 @@ void paintStroke(Job &job, const QJsonObject &s)
 
     KisResourcesSnapshotSP resources = new KisResourcesSnapshot(job.hidden, job.copy, &provider, nullptr, {job.copy}, preset);
 
-    if (job.inside) resources->setSelectionOverride(job.inside);
+    if (KisSelectionSP mask = maskFor(job, s)) resources->setSelectionOverride(mask);
     setSharedRandom(quint32(s["seed"].toDouble()));
     auto *strategy = new FreehandStrokeStrategy(resources, new KisFreehandStrokeInfo(), kundo2_noi18n("agent"));
     setSharedRandom(QRandomGenerator::system()->generate());
@@ -133,7 +157,7 @@ void stamp(Job &job, KisPaintDeviceSP from, const QJsonObject &o)
     const QRect area = from->exactBounds() & job.hidden->bounds();
     if (area.isEmpty()) return;
     KisPainter painter(job.copy->paintDevice());
-    if (job.inside) painter.setSelection(job.inside);
+    if (KisSelectionSP mask = maskFor(job, o)) painter.setSelection(mask);
     painter.setOpacityF(o["opacity"].toDouble(1));
     painter.setCompositeOpId(o["blend"].toString("normal"));
     painter.bitBlt(area.topLeft(), from, area);
@@ -215,20 +239,6 @@ bool feed(Job &job)
         ++job.next;
     }
     return job.next == items.size() && job.hidden->isIdle();
-}
-
-// Dark means paint.
-KisSelectionSP readMask(const QString &path, KisImageSP image)
-{
-    QImage mask = QImage(path).convertToFormat(QImage::Format_Grayscale8);
-    need(!mask.isNull(), "the mask cannot be read");
-    need(mask.size() == image->size(), "the mask must have the size of the document");
-    mask.invertPixels();
-    KisSelectionSP selection = new KisSelection();
-    for (int y = 0; y < mask.height(); ++y)
-        selection->pixelSelection()->writeBytes(mask.constScanLine(y), 0, y, mask.width(), 1);
-    selection->updateProjection();
-    return selection;
 }
 
 void start(Job &job)
