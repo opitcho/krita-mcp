@@ -8,6 +8,8 @@ user's work:
     before = yield from look(doc)       # right before placing
     ...place...
     yield from absorb(doc, before)
+
+`painted` does the same for a layer that was only painted on, without reading all the others.
 """
 import math
 import time
@@ -65,6 +67,29 @@ def absorb(doc, before):
             old["picture"], old["frame"] = after["picture"].copy(), after["frame"]
         elif area and old["frame"] == after["frame"]:
             old["picture"] = pictures.patched(old["picture"], after["picture"], area)
+
+
+def painted(doc, node, before, after, area):
+    """A generator: an agent painted on one layer. `before` and `after` are checksums of its pixels."""
+    path = nodes.path_of(doc)
+    watched = [old for (_, seen_path), old in seen.items() if seen_path == path]
+    if not watched:
+        return
+    yield from nodes.idle(doc)
+    canvas, id = nodes.rectangle(doc.bounds()), nodes.layer_id(node)
+    now = {nodes.layer_id(one): (name, None, one.visible(), one.opacity(), one.blendingMode()) for name, one in nodes.walk(doc.rootNode())}
+    now[id] = (now[id][0], after, *now[id][2:])
+    picture = doc.projection(*canvas)
+    for old in watched:
+        known = old["layers"].get(id)
+        if known is None or known[1] == before:         # otherwise the user changed this layer too, and that is still news
+            old["layers"][id] = now[id]
+        above = node.parentNode()
+        while above is not None and above.parentNode() is not None:         # folders that draw made
+            old["layers"].setdefault(nodes.layer_id(above), now[nodes.layer_id(above)])
+            above = above.parentNode()
+        if area and area[2] and old["frame"] == doc.currentTime() and old["picture"].size() == picture.size():
+            old["picture"] = pictures.patched(old["picture"], picture, [area[0] - canvas[0], area[1] - canvas[1], area[2], area[3]])
 
 
 def session_ended(session):

@@ -167,6 +167,8 @@ def _lean(matrix, tx, ty):
 def moved(stroke, matrix):
     """The stroke moved, turned, scaled or mirrored. The brush size and the soft edge scale with it."""
     new = _enlarge(dict(stroke), g.size_of(matrix))
+    if stroke.get("inside"):                            # the mask it was painted through moves along
+        new["inside_matrix"] = g.multiply(matrix, stroke.get("inside_matrix") or g.IDENTITY)
     if "image" in stroke:
         new["matrix"] = g.multiply(matrix, stroke["matrix"])
     elif "path" in stroke:
@@ -186,13 +188,13 @@ def moved(stroke, matrix):
 def warped(stroke, place, factor=1):
     """The stroke with every point moved by the function `place(x, y)`, for bends and four corners.
 
-    Points become a path of short pieces, so that points and paths bend in the same way.
+    Points become a path of short pieces, so that points and paths bend in the same way. A mask is left out.
     """
     if "image" in stroke:
         raise ValueError("an image cannot bend")
     old = outline(stroke)
     short = g.cut(old)
-    new = _enlarge({k: v for k, v in stroke.items() if k not in ("points", "straight")}, factor)
+    new = _enlarge({k: v for k, v in stroke.items() if k not in ("points", "straight", "inside", "inside_matrix")}, factor)
     new["path"] = g.warp(short, place)
     if "fill" in stroke:
         return new

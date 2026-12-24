@@ -5,7 +5,7 @@ import pathlib
 import pytest
 
 from common.formats import check_stored
-from krita_core import changes, nodes, paths, pictures, store
+from krita_core import changes, history, nodes, paths, pictures, store
 from krita_core.errors import ToolError
 
 
@@ -177,13 +177,23 @@ def test_a_deleted_layer_keeps_its_strokes_until_the_file_is_opened_again():
     assert set(store.index(doc)["sections"]) == {"left/shade"} and len(doc.notes) == 2
 
 
-def test_in_sync_follows_the_pixels():
+def test_ctrl_z_brings_back_the_strokes_of_that_moment(monkeypatch):
+    monkeypatch.setattr(history, "moments", {})
     doc, edge, _ = small_doc()
-    assert run(store.in_sync(doc, edge)) is False
-    store.put(doc, edge, [STROKE], run(store.checksum(doc, edge)))
-    assert run(store.in_sync(doc, edge)) is True
+    first = run(store.checksum(doc, edge))
+    store.put(doc, edge, [STROKE], first)
+    assert run(history.state(doc, edge)) == (True, first)
     edge.pixels = b"\1"
-    assert run(store.in_sync(doc, edge)) is False
+    second = run(store.checksum(doc, edge))
+    store.put(doc, edge, [STROKE, STROKE], second)
+    assert run(history.state(doc, edge)) == (True, second)
+    edge.pixels = b"\0"                                                     # Ctrl+Z
+    assert run(history.state(doc, edge)) == (True, first) and len(store.strokes(doc, edge)) == 1
+    edge.pixels = b"\1"                                                     # and again forward
+    assert run(history.state(doc, edge)) == (True, second) and len(store.strokes(doc, edge)) == 2
+    edge.pixels = b"\2"                                                     # the user painted
+    in_sync, third = run(history.state(doc, edge))
+    assert not in_sync and third not in (first, second) and len(store.strokes(doc, edge)) == 2
 
 
 @pytest.mark.parametrize("key, data", [("index", b"{"), ("index", b'{"version": 2}'), ("section/", b"no zlib")])

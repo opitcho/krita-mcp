@@ -4,8 +4,9 @@ import ctypes
 
 import pytest
 
-from krita_core import drawing, loader
+from krita_core import history, loader
 from krita_core.errors import ToolError
+from test_plugin_parts import Doc
 
 
 def run(generator):
@@ -91,16 +92,33 @@ def test_waiting_until_the_user_is_done(library):
     assert one.calls[0] == ("core_snapshot", b"{d}", b"{l}", 0, b"restore", 12)
 
 
-def test_only_the_last_20_steps_of_a_layer_are_kept(library, monkeypatch):
-    monkeypatch.setattr(drawing, "history", {})
-    one = library()
+def test_only_the_last_20_calls_of_a_layer_are_kept(library, monkeypatch):
+    monkeypatch.setattr(history, "steps", {})
+    one, doc = library(), Doc()
     for n in range(22):
-        run(drawing.keep_step("{d}", "{l}", 0, n))
-    assert [call[-1] for call in one.calls] == [0, 1] and len(drawing.history["{d}", "{l}"]) == 20
+        step = history.Step(n, "{l}")
+        step.snapshots = [(0, n)]
+        run(history.keep(doc, step))
+    assert [call[-1] for call in one.calls] == [0, 1] and len(history.steps[doc.root.id]) == 20
+
+
+def test_a_crash_turns_the_library_off_until_the_user_decides(tmp_path, monkeypatch):
+    guard, path = tmp_path / "guard", tmp_path / "lib.dylib"
+    path.write_text("not a library")
+    monkeypatch.setenv("KRITA_CORE_LIBRARY", str(path))
+    guard.write_text("999999")                                              # a program that no longer runs
+    loader.load("5.3.5", str(guard))
+    assert loader.crashed and "crashed" in loader.reason and guard.exists()
+    guard.unlink()
+    loader.load("5.3.5 (git 1706bc8)", str(guard))
+    assert "cannot be loaded" in loader.reason and not guard.exists()
+    loader.load("5.3.6", str(guard))
+    assert "made for Krita 5.3.5" in loader.reason
+    loader.crashed = False
 
 
 def test_without_the_library_there_is_a_sentence():
     loader.refuse("The library is not loaded.")
-    assert loader.status() == "The library is not loaded."
+    assert loader.ready() == "The library is not loaded."
     with pytest.raises(ToolError, match="not loaded"):
         loader.call("core_paint", {})

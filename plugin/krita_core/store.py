@@ -10,16 +10,16 @@ import json
 import zlib
 
 from . import nodes
+from .common import strokes as st
 from .errors import ToolError
 
-INDEX = "krita-mcp/index"
-SECTION = "krita-mcp/section/"
-VERSION = 1
-BAND = 256      # rows of pixels per step
+SECTION = st.section_key("")
+BAND = 256                  # rows of pixels per step
+BY_HAND = "by hand"         # instead of a checksum: the strokes do not explain all pixels of the layer
 
 
 def read(doc, key):
-    """One annotation as bytes, or None. Brushes and images can be kept in the same way."""
+    """One annotation as bytes, or None."""
     if key not in doc.annotationTypes():
         return None
     return bytes(doc.annotation(key))
@@ -31,21 +31,15 @@ def write(doc, key, data):
     doc.setModified(True)
 
 
-def _parse(data, what):
-    try:
-        return json.loads(data)
-    except (ValueError, zlib.error) as err:
-        raise ToolError(f"The {what} stored in this file cannot be read ({err}). The picture itself is not affected.")
-
-
 def index(doc):
     """The index, with the names the layers have now. Sections without a layer are kept in it."""
-    data = read(doc, INDEX)
+    data = read(doc, st.INDEX)
     if data is None:
-        return {"version": VERSION, "next_order": 0, "sections": {}}
-    stored = _parse(data, "list of sections")
-    if stored["version"] > VERSION:
-        raise ToolError("The strokes in this file were stored by a newer version of krita-mcp. Update the plugin.")
+        return st.new_index()
+    try:
+        stored = st.read_index(data)
+    except (ValueError, KeyError, AttributeError) as err:
+        raise ToolError(f"The list of sections in this file cannot be read: {err}. The picture itself is not affected.")
     return {**stored, "sections": _named(doc, stored["sections"].items())}
 
 
@@ -61,33 +55,33 @@ def _named(doc, sections):
     return named
 
 
-def _write_index(doc, now):
-    write(doc, INDEX, json.dumps(now).encode())
-
-
 def section(doc, node):
     """What the index knows about this layer: layer, next_n and pixels. None if it has no strokes."""
     id = nodes.layer_id(node)
     return next((s for s in index(doc)["sections"].values() if s["layer"] == id), None)
 
 
-def strokes(doc, node):
-    """The stored strokes of a layer, oldest first."""
-    data = read(doc, SECTION + nodes.layer_id(node))
+def content(doc, node):
+    """The stored strokes of a layer, oldest first, and the frames that `animate` made."""
+    data = read(doc, st.section_key(nodes.layer_id(node)))
     if not data:
-        return []
+        return [], []
     try:
-        data = zlib.decompress(data)
-    except zlib.error as err:
-        raise ToolError(f"The strokes stored for this section cannot be read ({err}). The picture itself is not affected.")
-    return _parse(data, "strokes")["strokes"]
+        found = st.read(data)
+    except (ValueError, KeyError, TypeError) as err:
+        raise ToolError(f"The strokes of this section cannot be read: {err}. The picture itself is not affected.")
+    return found["strokes"], found.get("made", [])
 
 
-def put(doc, node, new, pixels):
+def strokes(doc, node):
+    return content(doc, node)[0]
+
+
+def put(doc, node, new, pixels, made=()):
     """Store the whole list of strokes of a layer, and the checksum of its pixels now.
 
-    Strokes without `n` get their `n` and `order` here. Numbers are never used twice, even after
-    strokes were removed. Returns the `n` of every stroke in the list.
+    Strokes without `n` get their `n` here, and an `order` if they have none. Numbers are never used
+    twice, even after strokes were removed. Returns the `n` of every stroke in the list.
     """
     id = nodes.layer_id(node)
     now = index(doc)
@@ -101,14 +95,14 @@ def put(doc, node, new, pixels):
         numbered.append(stroke)
     others = [(n, s) for n, s in now["sections"].items() if s["layer"] != id]
     sections = _named(doc, [*others, ("", {"layer": id, "next_n": next_n, "pixels": pixels})])
-    write(doc, SECTION + id, zlib.compress(json.dumps({"strokes": numbered}).encode()))
-    _write_index(doc, {**now, "next_order": next_order, "sections": sections})
+    write(doc, st.section_key(id), st.pack({"strokes": numbered, **({"made": sorted(made)} if made else {})}))
+    write(doc, st.INDEX, st.pack_index({**now, "next_order": next_order, "sections": sections}))
     return [stroke["n"] for stroke in numbered]
 
 
 def remove_lost(doc):
     """Forget sections whose layer is gone. Only right after opening, when nothing can bring it back."""
-    if read(doc, INDEX) is None:
+    if read(doc, st.INDEX) is None:
         return
     now = index(doc)
     ids = {nodes.layer_id(node) for _, node in nodes.walk(doc.rootNode())}
@@ -117,30 +111,40 @@ def remove_lost(doc):
     if lost or len(keep) < len(now["sections"]):
         for key in lost:
             doc.removeAnnotation(key)
-        _write_index(doc, {**now, "sections": keep})
+        write(doc, st.INDEX, st.pack_index({**now, "sections": keep}))
 
 
-def checksum(doc, node):
-    """A generator that returns "sha1:..." for the pixels of one layer, in short steps.
+# ---- the pixels of a layer ----
 
-    For an animated layer it covers every frame inside the canvas, so that it does not depend on
-    the frame that is shown.
+def digests(doc, node, known=None, frame=None):
+    """A generator that returns {frame: checksum} for one layer, in short steps.
+
+    A layer without animation has only "still". An animated one has every drawing of it, inside the
+    canvas, so that the result does not depend on the frame that is shown. With `known`, only this
+    one frame is read again.
     """
-    total = hashlib.sha1()
     canvas = nodes.rectangle(doc.bounds())
-    if node.animated():
-        for frame in range(doc.animationLength() + 1):
-            if node.hasKeyframeAtTime(frame):
-                total.update(f"frame {frame}".encode())
-                total.update(node.pixelDataAtTime(*canvas, frame))
-                yield from nodes.breathe(doc)
-        return "sha1:" + total.hexdigest()
+    if not node.animated():
+        return {"still": (yield from _still(doc, node, canvas))}
+    found = {}
+    for time in range(doc.animationLength() + 1):
+        if not node.hasKeyframeAtTime(time):
+            continue
+        if known and time != frame and time in known:
+            found[time] = known[time]
+            continue
+        found[time] = hashlib.sha1(node.pixelDataAtTime(*canvas, time)).hexdigest()
+        yield from nodes.breathe(doc)
+    return found
+
+
+def _still(doc, node, canvas):
     x, y, width, height = _near(nodes.area(node), canvas)
-    total.update(f"{x} {y} {width} {height}".encode())
+    total = hashlib.sha1(f"{x} {y} {width} {height}".encode())
     for top in range(y, y + height, BAND):
         total.update(node.pixelData(x, top, width, min(BAND, y + height - top)))
         yield from nodes.breathe(doc)
-    return "sha1:" + total.hexdigest()
+    return total.hexdigest()
 
 
 def _near(area, canvas):
@@ -152,9 +156,13 @@ def _near(area, canvas):
     return [left, top, max(0, right - left), max(0, bottom - top)]
 
 
-def in_sync(doc, node):
-    """A generator that returns whether the pixels still are what the stored strokes painted."""
-    known = section(doc, node)
-    if known is None:
-        return False
-    return (yield from checksum(doc, node)) == known["pixels"]
+def combined(found):
+    """One checksum from digests."""
+    if "still" in found:
+        return "sha1:" + found["still"]
+    return "sha1:" + hashlib.sha1(json.dumps(sorted(found.items())).encode()).hexdigest()
+
+
+def checksum(doc, node):
+    """A generator that returns "sha1:..." for all pixels of one layer."""
+    return combined((yield from digests(doc, node)))

@@ -12,7 +12,8 @@ from krita import Krita
 from PyQt5.QtCore import QObject, Qt, QTimer, pyqtSignal
 from PyQt5.QtWidgets import QApplication
 
-from . import changes, drawing, files, krita_calls, loader, paths, render
+from . import changes, drawing, editing, files, krita_calls, loader, paths, render
+from .common import config
 from .jobs import Jobs
 
 LONGEST_LINE = 64 * 1024 * 1024     # bytes; pictures travel as files, so no message is larger
@@ -21,12 +22,12 @@ TICK = 5                            # milliseconds between two slices of work
 
 
 def hello(session):
-    return {"krita": Krita.instance().version(), "home": os.path.expanduser("~"), "core": loader.status()}
+    return {"krita": Krita.instance().version(), "home": os.path.expanduser("~"), "core": loader.ready()}
 
 
 TOOLS = {
     "hello": hello, "documents": files.documents, "open": files.open, "save": files.save, "render": render.render,
-    "draw": drawing.draw, "edit": drawing.edit, "strokes": drawing.strokes, "undo": drawing.undo,
+    "draw": drawing.draw, "edit": editing.edit, "strokes": drawing.strokes, "undo": drawing.undo,
     "brushes": drawing.brushes, "make_brush": drawing.make_brush, "frame": drawing.frame,
     "krita": krita_calls.krita, "changes": changes.changes, "wait": changes.wait,
 }
@@ -89,6 +90,8 @@ class Core(QObject):
         self.ended.connect(self.forget, Qt.QueuedConnection)
 
     def start(self):
+        drawing.paused = lambda: self.jobs.paused
+        QApplication.instance().aboutToQuit.connect(loader.closed_normally)
         path = socket_path()
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
         if os.path.exists(path):
@@ -155,7 +158,7 @@ class Core(QObject):
         args = message.get("args")
         name = isinstance(args, dict) and (args.get("doc") or args.get("path"))
         if isinstance(name, str) and "\0" not in name:
-            changes.worked[paths.real(os.path.join(os.environ.get("KRITA_CORE_DRAWINGS", ""), name))] = session
+            changes.worked[paths.real(os.path.join(config.drawings() or "", name))] = session
 
     def forget(self, session):
         try:

@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 
+from .common import config
 from .errors import ToolError, nearest
 
 PICTURES = (".png", ".jpg", ".jpeg", ".webp")
@@ -37,10 +38,11 @@ def real(path):
 
 
 def folder():
-    """The drawing folder, from KRITA_CORE_DRAWINGS."""
-    path = os.environ.get("KRITA_CORE_DRAWINGS", "")
-    if not path or not os.path.isdir(path):
-        raise ToolError("Krita was started without a drawing folder. Set KRITA_CORE_DRAWINGS to an existing folder.")
+    """The drawing folder that the server uses too. See common/config.py."""
+    path = config.drawings()
+    if not path or not os.path.isdir(path) or os.path.realpath(path) in ("/", os.path.realpath(os.path.expanduser("~"))):
+        raise ToolError("There is no drawing folder. Set KRITA_CORE_DRAWINGS, or \"drawings\" in config.json, to an existing folder "
+                        "that is only for drawings, and start Krita again.")
     return real(path)
 
 
@@ -83,6 +85,13 @@ def keep_previous(path):
         if os.path.islink(old):         # never write through a link that leads somewhere else
             os.unlink(old)
         shutil.copy2(path, old)
+
+
+def picture_file(path):
+    """A PNG that the server made for one call. It may be outside the drawing folder."""
+    if not isinstance(path, str) or "\0" in path or not path.lower().endswith(".png") or not os.path.isfile(path):
+        raise ToolError(f"There is no picture {path}.")
+    return path
 
 
 def temporary_png():

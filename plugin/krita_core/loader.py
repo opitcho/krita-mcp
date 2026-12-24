@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The only place that talks to the C++ library.
 
-How to connect it: check Krita's version, load the library with ctypes.CDLL, and call
-`connect(library)`. From then on the functions below work and `hello` says `core: true`. If loading
-fails or is refused, call `refuse("<sentence>")` instead, and agents see that sentence.
+The library is loaded when it is first needed. Before that, a small file is written, and it is
+removed when Krita closes normally. If the file is there at the next start, Krita has crashed. Then
+the library stays off until the user turns it on again in the Agent panel.
 
     call("core_paint", {"doc": ..., "layer": ..., "items": [...]})   -> {"job": 7}
     call("core_place", [7, 8])  -> {"done": False}, with "busy" while the user draws and "again" when it is
@@ -25,23 +25,64 @@ the job must hold every stroke that touches it.
 """
 import ctypes
 import json
+import os
 
 from .errors import ToolError
 
-library = None
-reason = "The C++ library is not loaded yet, so nothing can be painted."
-
-
+BUILT_FOR = "5.3.5"
 FUNCTIONS = ("core_paint", "core_place", "core_cancel", "core_snapshot", "core_frame")
+library = None
+reason = None           # why there is no library
+crashed = False         # the user can turn it on again
+
+
+def library_path():
+    """Next to the plugin in the repository, or where KRITA_CORE_LIBRARY says."""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+    return os.environ.get("KRITA_CORE_LIBRARY") or os.path.join(root, "build", "lib", "libkrita_core.dylib")
+
+
+def load(krita_version, guard):
+    """Load the library, or remember why not. `guard` is the file that shows a crash at the next start."""
+    global crashed
+    path = library_path()
+    if krita_version.split()[0].split("-")[0] != BUILT_FOR:
+        refuse(f"The painting library is made for Krita {BUILT_FOR}, and this is Krita {krita_version}. It has to be built again.")
+    elif not os.path.isfile(path):
+        refuse("The painting library is not built. See docs/building.md.")
+    elif is_left_over(guard):
+        crashed = True
+        refuse("Krita crashed the last time the painting library was used, so it is off. "
+               "Ask the user to press \"Turn painting on\" in the Agent panel in Krita.")
+    else:
+        with open(guard, "w") as f:
+            f.write(str(os.getpid()))
+        try:
+            connect(ctypes.CDLL(path))
+        except (OSError, AttributeError) as err:
+            os.unlink(guard)
+            refuse(f"The painting library cannot be loaded: {err}")
+
+
+def is_left_over(guard):
+    """Is the guard file from a Krita that no longer runs?"""
+    try:
+        with open(guard) as f:
+            os.kill(int(f.read()), 0)
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return True
+    return False
 
 
 def connect(loaded):
     """Use this library. The replies are addresses, because core_free needs them back."""
-    global library
+    global library, reason
     for name in FUNCTIONS:
         getattr(loaded, name).restype = ctypes.c_void_p
     loaded.core_free.argtypes = [ctypes.c_void_p]
-    library = loaded
+    library, reason = loaded, None
 
 
 def refuse(why):
@@ -49,16 +90,39 @@ def refuse(why):
     library, reason = None, why
 
 
-def status():
-    """For `hello`: True, or why not."""
+def guard_file():
+    from .listen import socket_path
+    return socket_path() + ".guard"
+
+
+def ready():
+    """Load the library at the first use. True, or a sentence that says why it cannot be used."""
+    if library is None and reason is None:
+        from krita import Krita
+        load(Krita.instance().version(), guard_file())
     return True if library else reason
 
 
+def turn_on():
+    """The user wants to try again after a crash."""
+    global reason, crashed
+    if os.path.exists(guard_file()):
+        os.unlink(guard_file())
+    reason, crashed = None, False
+    return ready()
+
+
+def closed_normally():
+    """Krita closes, so the next start is safe. After a crash the file stays until the user decides."""
+    if library and os.path.exists(guard_file()):
+        os.unlink(guard_file())
+
+
 def call(function, *args):
-    if library is None:
+    if ready() is not True:
         raise ToolError(reason)
-    ready = [json.dumps(a).encode() if isinstance(a, (dict, list)) else a.encode() if isinstance(a, str) else a for a in args]
-    address = getattr(library, function)(*ready)
+    given = [json.dumps(a).encode() if isinstance(a, (dict, list)) else a.encode() if isinstance(a, str) else a for a in args]
+    address = getattr(library, function)(*given)
     if not address:
         raise ToolError(f"The C++ library gave no answer to {function}.")
     try:

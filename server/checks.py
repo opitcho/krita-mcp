@@ -297,7 +297,7 @@ class Folder:
 
     def full(self, name, endings, what="file", must_exist=True):
         need(isinstance(name, str) and name.strip() and "\0" not in name, f"{what} must be a file name")
-        need(self.usable(), "there is no drawing folder. Set KRITA_CORE_DRAWINGS to an existing folder that is only for drawings, and start the server again")
+        need(self.usable(), "there is no drawing folder. Set KRITA_CORE_DRAWINGS, or \"drawings\" in config.json, to an existing folder that is only for drawings, and start the server again")
         path = os.path.realpath(os.path.join(self.root, name))
         need(path.startswith(self.root.rstrip(os.sep) + os.sep), f"{name} is outside the drawing folder. Only files inside it can be used")
         need(path.lower().endswith(tuple(endings)), f"{what} {name!r} must end in {' or '.join(endings)}")

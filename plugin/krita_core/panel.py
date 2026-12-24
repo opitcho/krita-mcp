@@ -6,7 +6,7 @@ from krita import DockWidget, Krita
 from PyQt5.QtCore import QTimer
 from PyQt5.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
-from . import changes, nodes, paths
+from . import changes, loader, nodes, paths
 
 core = None         # set by the plugin when it starts
 panels = []
@@ -52,6 +52,9 @@ class AgentPanel(DockWidget):
         self.pause.setCheckable(True)
         self.pause.setToolTip("The agent changes nothing until you press this again")
         self.pause.clicked.connect(self.set_pause)
+        self.turn_on = QPushButton("Turn painting on")
+        self.turn_on.setToolTip("Painting for agents is off, because Krita crashed the last time it was used")
+        self.turn_on.clicked.connect(lambda *_: loader.turn_on())
         row = QHBoxLayout()
         row.addWidget(button)
         row.addWidget(self.pause)
@@ -61,6 +64,7 @@ class AgentPanel(DockWidget):
             column.addWidget(part)
         column.addLayout(row)
         column.addWidget(self.answer)
+        column.addWidget(self.turn_on)
         column.addStretch()
         self.setWidget(inside)
         self.timer = QTimer(self)
@@ -82,6 +86,7 @@ class AgentPanel(DockWidget):
     def refresh(self):
         try:
             self.state.setText(core.status() if core else "not started")
+            self.turn_on.setVisible(loader.crashed)
             self.pause.setChecked(bool(core and core.jobs.paused))
         except Exception:
             traceback.print_exc()
