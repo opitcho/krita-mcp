@@ -6,7 +6,7 @@ A tool is an action an agent can call, such as `draw` or `view`. A brush is not 
 
 ## The three parts
 
-**The server** (Python, MIT) is what Claude Code or Codex starts. It exposes the 10 tools below, checks arguments, prepares pictures (grid lines, brush images), and passes the work to Krita. It opens Krita if it is closed. It only reads and writes files in `/Users/oscar/programming/drawing`.
+**The server** (Python, MIT) is what Claude Code or Codex starts. It exposes the 11 tools below, checks arguments, prepares pictures (grid lines, brush images), and passes the work to Krita. It opens Krita if it is closed. It only reads and writes files in `/Users/oscar/programming/drawing`.
 
 **The core** (GPL) is the plugin inside Krita, and the only part that changes a drawing. It has two pieces:
 - A Python plugin receives requests, stores the strokes, and calls Krita's Python API. It listens on a socket file that only your macOS user can open, so there is no open port. It keeps requests in its own list and handles one at a time, in order of arrival, so agents need no locks between them. It never makes Krita wait: you can keep drawing while an agent's call is being painted.
@@ -87,7 +87,7 @@ draw(doc="study.kra", layer="left/edge", replace=[1], brush={"name": "soft graph
      strokes=[{"points": [[514, 343, 0.1], [556, 325, 0.35], [596, 334, 0.15]]}])
 ```
 
-**Names.** A section is a named group of strokes. In the first version, each section has its own Krita layer, and `layer` is its name. `left/edge` is the layer `edge` in the folder `left`; `draw` creates both if they are missing. Every later call that replaces, copies, undoes, moves, hides or animates the group uses that name. You see the same names in Krita's layer list, so we need no second naming system.
+**Names.** A section is a named group of strokes. In the first version, each section has its own Krita layer, and `layer` is its name. `left/edge` is the layer `edge` in the folder `left`; `draw` creates both if they are missing. Every later call that replaces, copies, edits, undoes, hides or animates the group uses that name. A folder name means everything inside it. You see the same names in Krita's layer list, so we need no second naming system.
 
 **Every section of a drawing has a name, and the names are how agents work together.** `draw` always needs one. A name says what the section is, such as `left/edge`, not who drew it or in what order. The parent hands out work by name ("draw `left`"), a correction points to a name ("make `left/edge` darker"), and an agent that continues later finds its way by reading the names. `open` lists them all, with the area each one covers.
 
@@ -137,13 +137,13 @@ open         doc="images/photo.png"                start a drawing from it
 ## The tools
 
 - **Files:** `open`, `save`. Open or create a drawing, save it, or export a PNG, GIF or video.
-- **Draw:** `draw`, `strokes`, `undo`. Paint strokes, read back existing strokes, take back changes.
+- **Draw:** `draw`, `edit`, `strokes`, `undo`. Paint strokes and place images, move or change what is already there, read back strokes, take back changes.
 - **See:** `view`. Get a picture of the drawing, with a grid or a reference beside it if wanted.
 - **Brushes:** `brushes`, `make_brush`. Find a brush, or make a new one.
 - **Animate:** `animate`. Turn a drawing into frames.
 - **Organise:** `krita`. Call one of Krita's own functions, such as layer order or opacity.
 
-**The rule:** a tool exists only when the `krita` tool cannot already do the job. `krita` calls functions Krita offers to plugins: layer order and opacity, masks, selections, filters, text, shapes, placing a picture. The other nine add what is missing there: real pen strokes, stored strokes, undo per layer, pictures with a grid or reference, brush making, movement, and safe opening and saving.
+**The rule:** a tool exists only when the `krita` tool cannot already do the job. `krita` calls functions Krita offers to plugins: layer order and opacity, masks, selections, filters, text, shapes, placing a picture. The other ten add what is missing there: real pen strokes, stored strokes, moving and resizing without losing them, undo per layer, pictures with a grid or reference, brush making, movement, and safe opening and saving.
 
 ### Files
 
@@ -175,8 +175,20 @@ Paints strokes in order. A point is `[x, y, pressure, tilt_x, tilt_y, millisecon
 - **An image among the strokes:** `{"image": "images/leaf.png", "at": [900, 420], "width": 300}` puts a picture in the section, with its centre at `at`. It has a number like any stroke, so it can be copied, replaced or removed, and the agent can paint over it, smudge it or erase parts of it. "Working with images" below lists everything that can be done to it.
 - **Corners:** the line curves smoothly through its points. Give the same point twice to make a sharp corner, or set `"straight": true` for straight lines.
 - **Staying inside a shape:** `inside` takes a list of points, the name of another layer, or a black and white image, where dark means paint. Paint outside it is dropped. The shape is given to Krita as a selection, so smudging and erasing work inside it too.
-- **Moving or resizing a group:** copy the layer onto itself with `replace="all"`. The strokes are painted again, so they stay sharp and can still be edited.
 - **Smearing paint:** smudge brushes normally pick up paint only from their own layer. Put the strokes you want to blend on the same layer.
+
+```python
+edit(doc, what, group=None, move=None, scale=None, turn=None, mirror=None, corners=None,
+     crop=None, mask=None, adjust=None, opacity=None, blend=None)
+edit(doc="study.kra", what=["plant/leaf", "stem", "pot"], group="plant", scale=0.6, turn=8, move=[120, 0])
+```
+Changes anything already on the canvas: a section, a folder, or several at once, whether they hold strokes, images or both. They change together, around their common centre, as if they were one object. `group` also puts them in one folder with that name, so `"plant"` is enough next time. Returns the new area of each section.
+
+- **Strokes** are moved, scaled or turned point by point and painted again, so they stay sharp and editable. Their brush size scales with them.
+- **Images** are made again from their original, so they do not get blurry.
+- **Layers without stored strokes,** such as those you painted by hand, are changed as pixels, which can soften them slightly.
+- **`crop`, `mask` and `adjust`** are added as Krita masks on the section or folder. The paint underneath stays, and you can change or remove the mask in Krita.
+- One call is one step for `undo`, which also accepts the name of a folder, and for Ctrl+Z.
 
 ```python
 strokes(doc, layer, frame=0)
@@ -235,9 +247,9 @@ krita(doc="study.kra", calls=[
 ```
 Calls functions from Krita's Python API by name: layer order, opacity, blend mode, masks, selections, filters, vector shapes, text, sound, and placing pictures. `krita-methods.md` in the skill lists them, with short examples such as placing a reference or making white transparent. A later call can use an earlier result as `"$0"`, or an existing layer as `"layer:left/shade"`. File names start from the drawing folder. The core accepts only methods listed in `krita-methods.md`, so this is not a way to run code. It refuses window and application methods and paths outside the drawing folder. When it refuses a method, it returns the closest allowed names. Returns each result.
 
-## Working with images
+## Working with images and generated drawings
 
-An image in a drawing is one entry of `strokes`, and all edits are settings of that entry:
+A generated picture or drawing comes in as one entry of `strokes`. It can be prepared in the same call:
 
 ```python
 draw(doc="study.kra", layer="plant/leaf", strokes=[{
@@ -254,7 +266,9 @@ draw(doc="study.kra", layer="plant/leaf", strokes=[{
 ```
 Only `image` is required. The edits are done in this order, from top to bottom.
 
-- **The original is never changed.** The `.kra` keeps a copy of it. To resize or crop again, the agent replaces the entry with new values, and the image is made again from the original, so it does not get blurry.
+- **The original is never changed.** The `.kra` keeps a copy of it. To crop or clear it differently, the agent replaces the entry. To move, resize or turn it, alone or with other things, it uses `edit`. Both start again from the original.
+- **Mixing it with what is there:** the image can sit in the same section as strokes, or in its own section and be grouped with others by `edit(what=[...], group=...)`. From then on they move, resize and animate as one.
+- **A drawing made of lines** can also come in as an SVG file: `{"svg": "images/leaf.svg", "at": [900, 420], "width": 300}`. Each line becomes a stroke, painted with the chosen brush, and can be edited like any other.
 - **Bringing an image in** means saving it in `images/`. The tools accept PNG, JPEG and WebP, and refuse files outside the drawing folder.
 - **Saving a result as a new image:** `save(path="images/part.png", layers=["plant/leaf"], area=[...])` exports a part of the drawing. Codex can then change that image, and the agent brings it back in.
 - **Other changes:** any Krita filter can be used on the whole layer with `krita`, and the smudge and eraser brushes work on an image as on paint.
@@ -276,6 +290,7 @@ Three pieces do the work. The **server** checks arguments and paths and prepares
   3. A timer calls `core_place(job_id)` until the paint is done and you are not drawing. `core_snapshot` keeps the old pixels for `undo`, and the result is placed as one undoable step.
   4. The plugin adds the strokes to the list stored in the `.kra`.
   A `fill` needs no pen, so the core paints it as a plain shape on the same hidden copy. An image is placed there too. `inside` becomes a Krita selection on that copy.
+- `edit`: the plugin moves the stored points and image positions of every section named. `core_paint` paints all of them on hidden copies, and `core_place` places them together in one step. Masks and folders are made with Krita's Python functions.
 - `strokes`: the plugin returns the stored list. No C++.
 - `undo`: `core_snapshot(layer, frame, "restore", id)` puts the pixels back as one undoable step, and the plugin removes those strokes from the list.
 
@@ -293,8 +308,8 @@ Three pieces do the work. The **server** checks arguments and paths and prepares
 - `krita`: the plugin looks each function up in the allowed list and calls it. If a call changes pixels, `core_snapshot` is taken first, so `undo` works here too.
 
 **So the C++ library has five functions, each used by few tools** (and `core_free`, which only returns memory):
-- `core_paint` and `core_place`: `draw`, `make_brush`, `animate`
-- `core_snapshot`: `draw`, `undo`, `animate`, `krita`
+- `core_paint` and `core_place`: `draw`, `edit`, `make_brush`, `animate`
+- `core_snapshot`: `draw`, `edit`, `undo`, `animate`, `krita`
 - `core_frame`: `animate`, and `draw` when it is given a frame
 - `core_brush`: `make_brush`
 
@@ -345,7 +360,7 @@ Only frames where something changes are painted. Each frame is a separate reques
    - 300 strokes on a 2400 x 1600 layer are timed. If this takes more than about a second, corrections repaint only the changed area.
 
    *You see:* our stroke next to the same one from Python's `paintLine`, and the result of each test.
-2. **Draw and look.** Build the socket, `open`, `save`, `draw`, `strokes`, `undo`, `view` and `krita`. *You see:* an agent paints a named group, looks at it, and changes one stroke. Then it crops and resizes a generated image, puts it in a section and paints over it.
+2. **Draw and look.** Build the socket, `open`, `save`, `draw`, `edit`, `strokes`, `undo`, `view` and `krita`. *You see:* an agent paints a named group, looks at it, and changes one stroke. Then it crops and resizes a generated image, puts it in a section, paints over it, and moves and resizes it together with other sections.
 3. **Test the art early.** An agent makes five small studies, only with our tools and the installed brushes: a pencil portrait, an ink drawing with thick and thin lines, a watercolour landscape, an oil study with blended colours, and a charcoal drawing with smudging. *You see:* each study next to its reference, and you judge them. What looks wrong decides what we fix before we go on.
 4. **Brushes.** Build `brushes` and `make_brush`. *You see:* the full example above, a picture card for each of the 146 active brushes, a brush made from a generated picture in your own brush list, and the weakest study of step 3 painted again.
 5. **Several agents.** Test the tools with agents working at the same time. *You see:* two agents painting one file, a third painting another, and the parent finishing a layer that a subagent left.
