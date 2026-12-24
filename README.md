@@ -9,4 +9,7 @@ An MCP server and a C++ Krita plugin that let AI agents draw, paint and animate 
 
 See [docs/plan.md](docs/plan.md) and [docs/building.md](docs/building.md).
 
-Licence: GPL-3.0. See [LICENSE](LICENSE).
+## Licence
+- MIT for everything outside `plugin/`. See [LICENSE](LICENSE).
+- GPL-3.0 for `plugin/`, because it uses Krita's code. See [plugin/LICENSE](plugin/LICENSE).
+- Any other part that takes in GPL code becomes GPL too.

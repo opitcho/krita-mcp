@@ -1,6 +1,6 @@
 # Plan: an MCP server and a C++ Krita plugin
 
-Two parts, in a new folder: `/Users/oscar/programming/krita-mcp`. GPL. Nothing is built, installed or downloaded until you say start.
+Two parts, in a new folder: `/Users/oscar/programming/krita-mcp`. The MCP server is MIT. The Krita plugin is GPL, because it uses Krita's code. Nothing is built, installed or downloaded until you say start.
 
 - **The MCP server** is what agents talk to. It checks requests, prepares strokes and teaches agents through a skill.
 - **The Krita plugin** does the work inside Krita. Its core is C++, because Python cannot send a full pen stroke.
@@ -70,7 +70,6 @@ Two parts, in a new folder: `/Users/oscar/programming/krita-mcp`. GPL. Nothing i
 
 ## Questions for you (I'll use the default unless you change it)
 - Do you have a stylus or tablet, so the hand can learn from your real strokes? Default: no.
-- What did you mean by "except anthropic license"? Default: nothing under an Anthropic licence is copied in.
 
 ## When you say start
 - I'll install CMake and Ninja, download Krita's source and matching Qt files into the new folder, and begin step 1.
