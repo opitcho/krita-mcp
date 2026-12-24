@@ -1,21 +1,23 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Krita plugin of krita-mcp. Starts the socket that the MCP server talks to."""
+"""Krita plugin of krita-mcp. Starts the socket that the MCP server talks to, and the panel."""
 try:
-    from krita import Extension, Krita
+    from krita import DockWidgetFactory, DockWidgetFactoryBase, Extension, Krita
 except ImportError:            # fast tests import the pure modules without Krita
     Krita = None
 else:
-    class KritaCore(Extension):
-        def __init__(self, parent):
-            super().__init__(parent)
-            self.core = None
+    from . import panel
+    from .listen import Core
 
+    class KritaCore(Extension):
         def setup(self):
-            from .listen import Core
-            self.core = Core()
-            self.core.start()
+            panel.core = Core()
+            panel.core.start()
 
         def createActions(self, window):
-            pass
+            action = window.createAction("krita_core_send", "Send to agent", "tools/scripts")
+            action.setShortcut("Ctrl+Alt+Return")
+            action.triggered.connect(lambda *_: panel.send_from_shortcut())
 
     Krita.instance().addExtension(KritaCore(Krita.instance()))
+    Krita.instance().addDockWidgetFactory(
+        DockWidgetFactory("krita_core_agent", DockWidgetFactoryBase.DockRight, panel.AgentPanel))
