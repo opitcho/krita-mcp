@@ -52,8 +52,8 @@ def size_of(matrix):
     return math.sqrt(abs(a * d - b * c))
 
 
-def quad(box, corners):
-    """A function that maps the box [x, y, width, height] onto four corners, in perspective.
+def quad_matrix(box, corners):
+    """Three rows of three numbers that map the box [x, y, width, height] onto four corners, in perspective.
 
     The corners are top left, top right, bottom right, bottom left.
     """
@@ -72,14 +72,19 @@ def quad(box, corners):
     dy1, dy2, sy = y1 - y2, y3 - y2, y0 - y1 + y2 - y3
     det = dx1 * dy2 - dx2 * dy1
     g, h = (sx * dy2 - dx2 * sy) / det, (dx1 * sy - sx * dy1) / det
-    a, b, d, e = x1 - x0 + g * x1, x3 - x0 + h * x3, y1 - y0 + g * y1, y3 - y0 + h * y3
+    square = [[x1 - x0 + g * x1, x3 - x0 + h * x3, x0], [y1 - y0 + g * y1, y3 - y0 + h * y3, y0], [g, h, 1]]
+    return [[r[0] / bw, r[1] / bh, r[2] - r[0] * bx / bw - r[1] * by / bh] for r in square]
+
+
+def quad(box, corners):
+    """The same as a function place(x, y)."""
+    (a, b, c), (d, e, f), (g, h, i) = quad_matrix(box, corners)
 
     def place(x, y):
-        u, v = (x - bx) / bw, (y - by) / bh
-        w = g * u + h * v + 1
+        w = g * x + h * y + i
         if w <= SAME:
             raise ValueError("a point lies too far outside the area for these corners")
-        return (a * u + b * v + x0) / w, (d * u + e * v + y0) / w
+        return (a * x + b * y + c) / w, (d * x + e * y + f) / w
     return place
 
 
