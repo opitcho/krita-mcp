@@ -68,12 +68,12 @@ open(doc="study.kra", width=2400, height=1600)
 
 # 1. Put a reference picture on a layer, and look at it with numbered lines every 100 pixels.
 krita(doc="study.kra", calls=[
-    {"on": "doc", "do": "createFileLayer", "args": ["reference", "sketch.png", "None"]},
+    {"on": "doc", "do": "createFileLayer", "args": ["reference", "images/sketch.png", "None"]},
     {"on": "layer:/", "do": "addChildNode", "args": ["$0", null]}])
 view(doc="study.kra", layers=["reference"], area=[400, 200, 800, 600], grid=100)
 
 # 2. Make a brush. The answer is a test sheet: light, medium and firm strokes, tilt, hatching.
-make_brush(name="soft graphite", base="c) Pencil-3 Large 4B", texture="grain.png",
+make_brush(name="soft graphite", base="c) Pencil-3 Large 4B", texture="images/grain.png",
            settings={"texture_scale": 0.4})
 
 # 3. Paint. "left/edge" is the name of this group of strokes.
@@ -90,6 +90,16 @@ draw(doc="study.kra", layer="left/edge", replace=[1], brush={"name": "soft graph
 **Names.** A section is a named group of strokes. In the first version, each section has its own Krita layer, and `layer` is its name. `left/edge` is the layer `edge` in the folder `left`; `draw` creates both if they are missing. Every later call that replaces, copies, undoes, moves, hides or animates the group uses that name. You see the same names in Krita's layer list, so we need no second naming system.
 
 **Every section of a drawing has a name, and the names are how agents work together.** `draw` always needs one. A name says what the section is, such as `left/edge`, not who drew it or in what order. The parent hands out work by name ("draw `left`"), a correction points to a name ("make `left/edge` darker"), and an agent that continues later finds its way by reading the names. `open` lists them all, with the area each one covers.
+
+**Images.** Any picture can be an input: one that Codex generates, a photo, or a scan. Images are saved in `images/`, in the drawing folder, and the tools take the file name, such as `"images/leaf.png"`. The image itself never passes through the call, which keeps calls short. This lets an agent mix generated images and its own strokes freely:
+
+```
+draw         {"image": "images/leaf.png", ...}     put it in a section, among the strokes
+draw         inside="images/mask.png"              paint only where the mask is dark
+view         beside="images/reference.png"         compare the drawing with it
+make_brush   tip="images/tip.png", texture=...     turn it into a brush
+open         doc="images/photo.png"                start a drawing from it
+```
 
 **The grid.** It is an option of `view`, off by default. The lines are drawn on the returned picture only, never in the file. The numbers are document pixels, so an agent can use them directly in `points`.
 
@@ -162,8 +172,9 @@ Paints strokes in order. A point is `[x, y, pressure, tilt_x, tilt_y, millisecon
 - **Color and size:** `brush` sets them for the whole call, as in `{"name": "soft graphite", "size": 7, "color": "#2b2b2b", "opacity": 0.8}`. A stroke can override them. Without `brush`, the last brush used on that layer is used again.
 - **Removing strokes:** `replace=[3]` with an empty `strokes` list removes stroke 3. Numbers are never used twice, so a number always means the same stroke.
 - **An exact curve:** points leave the shape between them to the core. To decide it exactly, give an SVG path instead: `{"path": "M 512 340 C 530 310, 570 310, 597 331", "pressure": [0.2, 0.6, 0.3]}`. It uses document pixels. The pressure values are spread evenly along its length. To place one exactly, give pairs of position and pressure, as in `[[0, 0.2], [0.3, 0.6], [1, 0.3]]`, where 0 is the start and 1 is the end. `tilt` and `time` work the same way. The server first turns every path into plain lines and curves, so copying, turning and mirroring are exact. For a bend in animation, it cuts the curve into short pieces, so paths and points bend together. A line is one continuous path. Only a `fill` can have several parts, and it follows SVG's normal fill rule.
+- **An image among the strokes:** `{"image": "images/leaf.png", "at": [900, 420], "width": 300, "turn": 10, "opacity": 0.9, "clear_white": true}` puts a picture in the section. `at` is its centre, and `clear_white` makes a white background transparent. It has a number like any stroke, so it can be moved, copied, replaced or removed, and the agent can paint over it, smudge it or erase parts of it. The `.kra` keeps its own copy, so the drawing still works if the file is deleted.
 - **Corners:** the line curves smoothly through its points. Give the same point twice to make a sharp corner, or set `"straight": true` for straight lines.
-- **Staying inside a shape:** `inside` takes a list of points or the name of another layer. Paint outside it is dropped. The shape is given to Krita as a selection, so smudging and erasing work inside it too.
+- **Staying inside a shape:** `inside` takes a list of points, the name of another layer, or a black and white image, where dark means paint. Paint outside it is dropped. The shape is given to Krita as a selection, so smudging and erasing work inside it too.
 - **Moving or resizing a group:** copy the layer onto itself with `replace="all"`. The strokes are painted again, so they stay sharp and can still be edited.
 - **Smearing paint:** smudge brushes normally pick up paint only from their own layer. Put the strokes you want to blend on the same layer.
 
@@ -197,7 +208,7 @@ With `search`, returns matching brush names with their engine. With `name`, retu
 
 ```python
 make_brush(name, base, tip=None, texture=None, settings=None)
-make_brush(name="dry ink", base="soft graphite", tip="generated-tip.png",
+make_brush(name="dry ink", base="soft graphite", tip="images/generated-tip.png",
            settings={"spacing": 0.08, "size_curve": "0,0.3; 1,1"})
 ```
 Makes a new brush, or a new version of one that agents made. Installed brushes cannot be overwritten. Returns the test sheet, the settings that differ from `base`, and any setting that has no effect because its option is off in this brush.
@@ -238,7 +249,7 @@ Three pieces do the work. The **server** checks arguments and paths and prepares
   2. `core_paint(job)` starts painting on a hidden copy of the layer and returns at once.
   3. A timer calls `core_place(job_id)` until the paint is done and you are not drawing. `core_snapshot` keeps the old pixels for `undo`, and the result is placed as one undoable step.
   4. The plugin adds the strokes to the list stored in the `.kra`.
-  A `fill` needs no pen, so the core paints it as a plain shape on the same hidden copy. `inside` becomes a Krita selection on that copy.
+  A `fill` needs no pen, so the core paints it as a plain shape on the same hidden copy. An image is placed there too. `inside` becomes a Krita selection on that copy.
 - `strokes`: the plugin returns the stored list. No C++.
 - `undo`: `core_snapshot(layer, frame, "restore", id)` puts the pixels back as one undoable step, and the plugin removes those strokes from the list.
 
@@ -296,7 +307,7 @@ Agents on different files work the same way.
 
 Krita keeps separate drawings of a layer at chosen frames and holds each one until the next. There are two ways to fill them. For frame-by-frame work, `draw(frame=12)` paints a new drawing at frame 12. For movement, the server takes the strokes as they were first drawn, moves their points for each pose, and sends them to the core as a new drawing. The line is repainted at each step, so it stays sharp and is not a stretched picture. The strokes as first drawn are always kept, so calling `animate` again never starts from an already moved drawing. Stored random numbers keep the grain still from frame to frame.
 
-Only frames where something changes are painted. Each frame is a separate request, so other agents can draw in between. Calling `animate` again replaces the frames it made before and keeps those drawn by hand. Layers without stored strokes, such as imported pictures, cannot bend. The agent must redraw or swap them.
+Only frames where something changes are painted. Each frame is a separate request, so other agents can draw in between. Calling `animate` again replaces the frames it made before and keeps those drawn by hand. An image can move, turn and scale with its part, but it cannot bend. For a sequence of generated images, `draw(frame=12)` puts each one at its own frame.
 
 ## Build steps
 
@@ -308,7 +319,7 @@ Only frames where something changes are painted. Each frame is a separate reques
    - 300 strokes on a 2400 x 1600 layer are timed. If this takes more than about a second, corrections repaint only the changed area.
 
    *You see:* our stroke next to the same one from Python's `paintLine`, and the result of each test.
-2. **Draw and look.** Build the socket, `open`, `save`, `draw`, `strokes`, `undo`, `view` and `krita`. *You see:* an agent paints a named group, looks at it, and changes one stroke.
+2. **Draw and look.** Build the socket, `open`, `save`, `draw`, `strokes`, `undo`, `view` and `krita`. *You see:* an agent paints a named group, looks at it, and changes one stroke. Then it puts a generated image in a section and paints over it.
 3. **Test the art early.** An agent makes five small studies, only with our tools and the installed brushes: a pencil portrait, an ink drawing with thick and thin lines, a watercolour landscape, an oil study with blended colours, and a charcoal drawing with smudging. *You see:* each study next to its reference, and you judge them. What looks wrong decides what we fix before we go on.
 4. **Brushes.** Build `brushes` and `make_brush`. *You see:* the full example above, a picture card for each of the 146 active brushes, a brush made from a generated picture in your own brush list, and the weakest study of step 3 painted again.
 5. **Several agents.** Test the tools with agents working at the same time. *You see:* two agents painting one file, a third painting another, and the parent finishing a layer that a subagent left.
