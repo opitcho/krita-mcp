@@ -1,105 +1,216 @@
-# Plan: an MCP server and a C++ Krita plugin
+# Plan: let several agents draw in Krita through one MCP server
 
-Two parts, in a new folder: `/Users/oscar/programming/krita-mcp`. The MCP server is MIT. The Krita plugin is GPL, because it uses Krita's code. Nothing is built, installed or downloaded until you say start.
+We build an MCP server that lets agents draw, look, make brushes and animate in Krita. A small plugin inside Krita paints with Krita's own brush engines, through the same code that handles a pen tablet. Several agents can work at once because every call says which file, which layer and which agent it is for.
 
-- **The MCP server** is what agents talk to. It checks requests, prepares strokes and teaches agents through a skill.
-- **The Krita plugin** does the work inside Krita. Its core is C++, because Python cannot send a full pen stroke.
-- They talk through a private connection that only your account can open.
+A tool is an action an agent can call, such as `draw` or `view`. A brush is not a tool. It is one argument of `draw`, so 268 installed brushes add nothing to the tool list.
 
-## What makes the combination good
-- **The agent decides, the tools execute.** Agents choose what to draw and judge the result. The tools make it precise and repeatable.
-- **Expressive but small:** few tools with wide reach, and details read only when needed.
-- **See, then correct:** every change can be looked at straight away, beside a reference if there is one.
-- **Everything stays editable:** named strokes, separate layers and settings that can be changed later.
-- **Each part does what it is best at:** the server prepares and checks, and Krita paints.
+## The three parts
 
-## Part 1: the MCP server (Python)
-**Nine tools, always visible**
-- `status`, `files`, `layers`: check Krita, open and save, create and take over layers
-- `paint`, `wash`, `undo`: strokes, colour, and removing the last batch on a layer
-- `look`: a picture of the page or an area, with an optional numbered grid for exact positions
-- `apply`: every other operation, by name
-- `help`: skill pages and a live search of every brush, for any app
+**The server** (Python, MIT) is what Claude Code or Codex starts. It exposes the 12 tools below, checks arguments, prepares pictures (grid lines, brush images), and passes the work to Krita. It opens Krita if it is closed. It only reads and writes files in `/Users/oscar/programming/drawing`.
 
-**Behind `apply`, so the list stays short**
-- **Brushes:** create, copy, change and test, with every setting Krita has. From pictures, from an existing brush, or from scratch.
-- **Images:** masks, moving, filters, vector shapes, palettes, white to transparent, and cutting a part onto its own layer
-- **Animation:** parts with a pivot, bending, poses and timing, swapped details, springs and breathing, sound, GIF and video
+**The core** (GPL) is the plugin inside Krita, and the only part that changes a drawing. It has two pieces:
+- A Python plugin receives requests, checks who owns a layer, stores the strokes, and calls Krita's Python API. It listens on a socket file that only your macOS user can open, so there is no open port. It handles one request at a time, in order of arrival, so agents need no locks between them.
+- A C++ library does the four things Python cannot do well. The Python plugin loads it with `ctypes`, so nothing inside `/Applications/krita.app` changes.
 
-**How drawing works**
-- The agent places the strokes, each with its own pressure and a short group name, so it can be found and changed later.
-- The hand engine turns the points into a natural pen movement. It adds only small variations and can be turned off.
-- `broken`, `overlapping` and `open` are starting styles that any stroke can change.
-- A simple list of strokes is kept, so a drawing can be checked, replayed or animated.
+```cpp
+extern "C" {  // JSON text in and out, always called on Krita's main thread
+  char* core_paint(const char* layer_id, const char* preset_xml, const char* strokes);  // pen strokes with pressure, tilt, time
+  char* core_frame(const char* layer_id, int frame, const char* action);                // add, copy or remove an animation frame
+  char* core_snapshot(const char* layer_id, const char* action, int id);                // keep or restore pixels, for undo
+  char* core_import(const char* file, const char* kind);                                // add a brush, tip or texture to Krita
+}
+```
 
-**The skill, read only when needed**
-- A short guide first, then one page per topic, with brush pictures and the exact call behind each one.
-- Tools only do what they are told. Know-how, such as how a real pencil reacts to pressure, lives here as worked examples.
-- It covers choosing between redrawing and using a generated image directly.
-- Delivered through MCP, with an ordinary skill folder and `help` as fallbacks. Codex support is unchecked.
+**The skill** teaches. The tool descriptions say how to call a tool, and the skill says how to draw well with it. An agent reads `SKILL.md` first and opens another file only when it needs it:
 
-## Part 2: the Krita plugin
-- **C++ core:** full strokes with exact position, pressure, tilt and speed, plus their undo and animation frames.
-- **Small Python loader:** Krita loads it the normal way. It opens the C++ core and handles files, layers and export.
-- **Nothing goes inside the Krita app.** If the core doesn't match your Krita version, it stays off and Krita still starts.
-- **Paper grain:** Krita's own texture settings first. If they can't match a reference, the C++ core draws the grain.
-- **Checked on your Mac:** Krita 5.3.5 exposes the stroke functions we need and allows unsigned plugins.
-- **Main risk:** it must be built to match your exact Krita, and rebuilt after each Krita update.
+```
+SKILL.md        the working loop: look, draw, look again, correct; how to name layers; how to split work
+brushes.md      what each brush setting does, by engine, with examples
+pencil.md       worked example: how pencil and paper behave, and the calls that produce it
+animation.md    timing, holds, overlapping movement, frame-by-frame drawing
+krita-api.md    every Krita method that the `krita` tool accepts, generated from Krita's own API file
+```
 
-## How the C++ core is made
-We don't write a brush engine. We write a small bridge that feeds Krita's own engine full pen strokes.
+The server serves these files to Claude Code. For Codex, we copy the same folder into its skills folder.
 
-**What it contains**
-- One small library, `core.dylib`, with a few plain functions: check the version, draw a batch of strokes, put an area back, and add or remove a frame.
-- The Python loader opens it with Python's standard `ctypes`, so no extra binding layer is needed.
+## One example from start to end
 
-**What happens for one stroke**
-1. The loader passes the file, layer, brush, colour and list of points, on Krita's main thread.
-2. The core finds that exact file and layer by id, never the selected one.
-3. It saves the area for our per-layer undo, and prepares its own copy of the brush settings (`KisResourcesSnapshot`).
-4. It opens a freehand stroke in Krita's queue (`KisImage::startStroke` with `FreehandStrokeStrategy`), the code path meant for pen drawing.
-5. It sends every point with exact position, pressure, tilt, time and speed (`KisPaintInformation`), then closes the stroke.
-6. Krita paints it. The core waits for it to finish and returns the area that changed.
+```python
+open(doc="study.kra", width=2400, height=1600)
 
-**How it is compiled**
-1. Install CMake and Ninja. Apple's compiler is already here.
-2. Get the Krita source that matches 5.3.5, and the Qt 5.15.7 and KDE headers it was built with.
-3. Configure that source once, so its generated headers exist. We don't compile Krita.
-4. Compile only our library, linked to the libraries inside the installed Krita app.
-5. Sign it locally and place it beside the Python loader. After each C++ change: compile, restart Krita, test.
+# 1. Place a reference picture and look at it with numbered lines every 100 pixels.
+place(doc="study.kra", layer="reference", image="sketch.png", agent="lead")
+view(doc="study.kra", layers=["reference"], area=[400, 200, 800, 600], grid=100)
 
-**Proving it in small steps, stopping at the first failure**
-1. An empty library loads in Krita and reports the right version.
-2. It finds a chosen layer in a scratch file.
-3. It draws one line, then one with changing pressure and tilt.
-4. It draws on a file that isn't selected, and your selected brush stays the same.
-5. Bad input is refused without crashing Krita.
+# 2. Make a brush. The answer is a test sheet: light, medium and firm strokes, tilt, hatching.
+make_brush(name="soft graphite", base="c) Pencil-3 Large 4B", texture="grain.png",
+           settings={"Texture/Pattern/Scale": 0.4})
 
-**If compiling only our library fails:** build all of Krita once for matching parts. If that fails too, use the Python-only plugin.
+# 3. Paint. "left/edge" is the name of this group of strokes.
+draw(doc="study.kra", layer="left/edge", agent="lead", brush={"name": "soft graphite", "size": 7},
+     strokes=[{"points": [[512, 340, 0.2], [548, 322.5, 0.6], [597, 331, 0.3]]},
+              {"points": [[514, 343, 0.1], [560, 325, 0.4]]}])
+
+# 4. Look again. The second stroke (number 1) is too short, so replace only that one.
+view(doc="study.kra", area=[480, 280, 160, 120])
+draw(doc="study.kra", layer="left/edge", agent="lead", replace=[1], brush={"name": "soft graphite", "size": 7},
+     strokes=[{"points": [[514, 343, 0.1], [556, 325, 0.35], [596, 334, 0.15]]}])
+```
+
+**Names.** A named group of strokes is one Krita layer, and `layer` is its name. `left/edge` is the layer `edge` in the folder `left`; `draw` creates both if they are missing. Every later call that replaces, copies, undoes, moves, hides, animates or claims the group uses that name. You see the same names in Krita's layer list, so we need no second naming system.
+
+**The grid.** It is an option of `view`, off by default. The lines are drawn on the returned picture only, never in the file. The numbers are document pixels, so an agent can use them directly in `points`.
+
+**What happens inside step 3:**
+1. The server checks the points and sends one request over the socket.
+2. The core checks that no other agent owns `left/edge`, then keeps a snapshot of its pixels.
+3. It loads the brush's settings, applies `size` to a private copy, and leaves the brush selected in your Krita window alone.
+4. It passes a smooth curve through the points, with pressure and tilt blended along it.
+5. The C++ library sends each curve to Krita as one pen stroke (`FreehandStrokeStrategy`) and waits until it is painted.
+6. The core stores the points and brush settings inside the `.kra` file, then returns the stroke numbers and the changed area.
+
+Step 6 makes corrections possible. To replace stroke 1, the core clears the layer and repaints its stored list with the new stroke in place. If you painted on that layer by hand, or a filter changed it, its pixels no longer match the stored list. The core then refuses to repaint, so that work is not lost.
+
+## The tools
+
+### Files
+
+```python
+open(doc=None, width=None, height=None, fps=24)
+open(doc="study.kra")
+```
+Opens a file, or creates it if you give a size. Without `doc`, it lists the open files. Returns the size, frame rate, and every layer with its owner and stroke count.
+
+```python
+save(doc, path=None, frames=None)
+save(doc="study.kra", path="out/study.mp4", frames=[0, 48])
+```
+Saves the `.kra`, or exports to the type in `path`: PNG, GIF or MP4. For video, it exports each frame and joins them with the `ffmpeg` that ships in Krita. When it overwrites a file, it keeps the previous version beside it. Returns the path.
+
+### Draw
+
+```python
+draw(doc, layer, strokes, agent, brush=None, replace=None, inside=None, frame=0)
+draw(doc="study.kra", layer="right/edge", agent="lead", strokes=[
+    {"copy": "left/edge", "strokes": [0, 1], "move": [600, 0], "turn": 12},
+    {"points": [[1100, 400], [1180, 380], [1190, 460]], "fill": "#d8d2c4", "soften": 12}])
+```
+Paints strokes in order. A point is `[x, y, pressure, tilt_x, tilt_y, milliseconds]`; only `x` and `y` are required. A stroke can have its own `brush`, `color`, `size`, `opacity` or `erase`, so one layer can mix brushes. `fill` paints a closed shape, and `soften` blurs its edge by that many pixels. For a watercolour wash, use a watercolour brush and wide strokes instead of `fill`. `copy` reuses strokes, moved, turned, scaled, mirrored or with another brush. `replace` takes stroke numbers or `"all"`; without it, strokes are added. Returns stroke numbers and the changed area.
+
+- **Corners:** the line curves smoothly through its points. Give the same point twice to make a sharp corner, or set `"straight": true` for straight lines.
+- **Staying inside a shape:** `inside` takes a list of points or the name of another layer. Paint outside it is dropped.
+- **Moving or resizing a group:** copy the layer onto itself with `replace="all"`. The strokes are painted again, so they stay sharp and can still be edited.
+- **Smearing paint:** smudge brushes only pick up paint from their own layer. Put the strokes you want to blend on the same layer.
+
+```python
+strokes(doc, layer, frame=0)
+strokes(doc="study.kra", layer="left/edge")
+```
+Returns the stored strokes of a layer, with their numbers, points and brushes, so an agent can edit or continue work it did not make.
+
+```python
+undo(doc, layer, agent, steps=1)
+undo(doc="study.kra", layer="left/edge", agent="lead")
+```
+Takes back the last calls that changed the pixels of this layer. It restores the snapshot, so the work of other agents stays. Krita's own undo has one history per file, which would take back whatever came last from anyone. We keep the last 20 calls per layer until Krita closes.
+
+```python
+place(doc, layer, image, agent, area=None, clear_white=False)
+place(doc="study.kra", layer="reference", image="sketch.png", agent="lead", area=[0, 0, 2400, 1600])
+```
+Puts a picture on a layer: a reference, a generated image or a texture. `clear_white` makes white transparent, which suits pencil and watercolour on white paper. To split a picture into parts, select an area with `krita` and copy it to a new layer. Returns the area it covers.
+
+### See
+
+```python
+view(doc, area=None, layers=None, frames=None, grid=None, beside=None, colors=None)
+view(doc="study.kra", layers=["left", "reference"], grid=50)
+```
+Returns a picture. `area` zooms in on `[x, y, width, height]`. `layers` shows only those layers or folders. `frames` returns several animation frames side by side. `grid` adds numbered lines at that spacing. `beside` puts a reference picture next to the drawing at the same scale. `colors` takes a list of points and returns the exact colour at each one.
+
+### Brushes
+
+```python
+brushes(search=None, name=None)
+brushes(name="c) Pencil-3 Large 4B")
+```
+With `search`, returns matching brush names with their engine. With `name`, returns every setting of that brush and its current value. Krita stores a brush as a list of named settings, and we expose that list unchanged.
+
+```python
+make_brush(name, base, tip=None, texture=None, settings=None)
+make_brush(name="dry ink", base="soft graphite", tip="generated-tip.png",
+           settings={"SpacingValue": 0.08, "SizeSensor": "0,0.3; 1,1"})
+```
+Makes a new brush, or a new version of one that agents made. Installed brushes cannot be overwritten. Returns the test sheet and the settings that differ from `base`.
+
+### Animate
+
+```python
+animate(doc, agent, parts, poses, swaps=[])
+animate(doc="study.kra", agent="lead",
+        parts=[{"name": "arm", "layers": ["left"], "pivot": [520, 600], "bend": [[520, 600], [560, 380]]}],
+        poses=[{"part": "arm", "at": 12, "turn": 15, "take": 6}, {"part": "arm", "at": 30, "turn": 0, "take": 8}],
+        swaps=[{"show": "mouth/open", "instead_of": "mouth/closed", "at": 20, "for": 4}])
+```
+Turns a drawing into frames. A part is a set of layers that move together. A pose says where it ends up, with `turn` in degrees, `move` in pixels and `scale`, starting at frame `at` and taking `take` frames. `bend` makes the movement grow from the first point to the second, so the part bends instead of turning as a stiff piece. A swap shows one layer in place of another for some frames. Returns a strip of the new frames.
+
+### Organise
+
+```python
+claim(doc, layer, agent, take_from=None)
+claim(doc="study.kra", layer="left", agent="lead", take_from="left-artist")
+```
+Makes `agent` the owner of a layer, or of a folder and everything in it. If it already has an owner, `take_from` must name that owner. `agent=None` releases it. Returns the owner.
+
+```python
+krita(doc, agent, calls)
+krita(doc="study.kra", agent="lead", calls=[
+    {"on": "layer:left/shade", "do": "setBlendingMode", "args": ["multiply"]},
+    {"on": "layer:left/shade", "do": "setOpacity", "args": [180]}])
+```
+Calls Krita's own Python API for everything else: layer order, opacity, blend mode, masks, selections, filters, vector shapes, text and sound. A later call can use an earlier result as `"$0"`. The core accepts only methods listed in `krita-api.md`, so this is not a way to run code. It refuses window and application methods and paths outside the drawing folder. Returns each result.
+
+## Making your own brush
+
+An agent can start from three things: any existing brush (`base`), pictures (`tip` and `texture`), and any Krita setting (`settings`). `tip` is the shape stamped along the stroke. `texture` is the paper or grain that shows through it. Both can be generated images or crops from a scan.
+
+1. The server turns the pictures to greyscale. Dark means paint. It blends opposite edges of the texture so that it repeats without a seam.
+2. The core copies the base brush, puts in the pictures, and changes the settings. A curve such as `"0,0.3; 1,1"` says how the setting follows pressure. An unknown setting name is refused with the closest match, because Krita would silently ignore it.
+3. The C++ library adds the brush to Krita. It also appears in your brush list, and you can use it by hand.
+4. The core paints the test sheet with the new brush and returns it.
+
+The agent compares the sheet with its reference, changes one or two settings, and calls `make_brush` again with the same name. Drawings keep the exact version they were painted with, so a new version does not change old strokes.
+
+We add no automatic hand wobble. In the pencil prototype, many light strokes placed on purpose looked better than one line with random wobble. `pencil.md` shows this as an example.
 
 ## Several agents at once
-- Creating a layer returns a key. Only that key can change the layer, and anyone can look.
-- Any agent can take a layer over as a separate step, including layers you made. The paint stays.
-- Every call names its file and layer and carries its own brush, so agents can share a file or use different ones.
 
-## Safety
-- Files only in folders you approve, with a backup before overwriting.
-- Agents can't run code or Krita menu commands, or close and flatten files.
-- Krita's dialogs stay off, requests have size limits, and timed-out calls are cancelled.
-- A C++ mistake can crash Krita, so we test on copies and save before risky steps.
+A parent draws one file with two subagents:
 
-## Build order
-1. **Can we build it?** The five small steps above. If one fails, I stop and tell you.
-2. **Prove the quality, through the MCP:** `paint`, `look`, the hand engine and one natural brush. A fresh agent, with only our tools, copies a reference in several line styles and then draws something new in the same style. **You accept the result before the rest is built.**
-3. **Safe core:** `status`, `files`, `layers`, keys, `undo` and the private connection.
-4. **Washes, the skill and brush sheets.**
-5. **Everything behind `apply`,** including a short character animation.
-6. **Real test:** three agents on two files, one shared scene, a takeover, and saving while others paint. After that, retire the old bridge.
+1. The parent claims the folder `left` for `left-artist` and `right` for `right-artist`, and puts that name in each subagent's instructions.
+2. Both subagents call `draw` at the same time. The core paints one call, then the other. No call depends on a selected layer or current brush, so they cannot disturb each other.
+3. If `right-artist` draws on `left/edge`, nothing is painted and it gets: `left is owned by left-artist`. Anyone may view or copy it.
+4. If `left-artist` stops, the parent calls `claim` with `take_from="left-artist"`, reads the work with `strokes`, and continues. A late call from the old agent is refused.
 
-## What we know so far
-- A natural pencil look and simple character movement work in script previews. Neither has been made in Krita or through the MCP yet.
-- If the C++ core can't be built, the fallback is Python only: whole-pixel points, no tilt, and strokes made of short pieces.
+Agents on different files work the same way. An agent that draws on an unclaimed layer becomes its owner. Calls that affect the whole file, such as resize or flatten, are refused while another agent owns a layer in it. The agent name is needed because MCP does not tell the server which subagent is calling. It prevents mistakes, not cheating, so we add no keys or permissions.
 
-## When you say start
-- I'll install CMake and Ninja, download Krita's source and matching Qt files into the new folder, and begin step 1.
-- I'll ask before restarting Krita, because other sessions may have unsaved work.
+## How animation works inside
+
+Krita keeps separate drawings of a layer at chosen frames and holds each one until the next. There are two ways to fill them. For frame-by-frame work, `draw(frame=12)` paints a new drawing at frame 12. For movement, the server takes the stored strokes at frame 0, moves their points for each pose, and sends them to the core as a new drawing. The line is repainted at each step, so it stays sharp and is not a stretched picture.
+
+Only frames where something changes are painted. Each frame is a separate request, so other agents can draw in between. Calling `animate` again replaces the frames it made before and keeps those drawn by hand. Layers without stored strokes, such as imported pictures, cannot bend. The agent must redraw or swap them.
+
+## Build steps
+
+1. **Prove the C++ library.** Install CMake and Ninja, fetch Krita's source and matching Qt headers, build only our library, and load it in the installed Krita. *You see:* one curved stroke with changing pressure and tilt, next to the same stroke made with Python's `paintLine`, which has no tilt.
+2. **Draw and look.** Build the socket, `open`, `save`, `draw`, `place`, `strokes`, `undo`, `view` and `krita`. *You see:* an agent paints a named group, looks at it, and changes one stroke.
+3. **Brushes.** Build `brushes` and `make_brush`. *You see:* the full example above, a test sheet for each of the 16 engines, and a brush made from a generated picture in your own brush list.
+4. **Several agents.** Build `claim` and the owner checks. *You see:* two agents painting one file and a third painting another, a refused call, and a takeover.
+5. **Animation.** Build `animate` and video export. *You see:* one clip made with poses and one drawn frame by frame.
+6. **Skill and final check.** Write the skill from what worked in steps 2 to 5. Then you choose a target picture and a target clip. A fresh agent gets only the server and the skill. *You see:* target and result side by side, with the full list of calls. If it falls short, we fix the tool or skill responsible and run it again with another fresh agent.
+
+## What can go wrong
+
+**The C++ library may not build or load.** Nothing has been compiled yet, and it uses internal Krita code that can change with each version. We checked that the installed 5.3.5 contains the functions we need, but not that we can call them. That is why it is step 1. The library refuses to load in any other Krita version. If it fails, we build our own copy of Krita 5.3 from the same source, with the library included. That is a longer build, and agents would draw in that copy. If that fails too, Python can still paint, but without tilt, speed or positions finer than one pixel. I would stop and ask you before accepting that.
+
+**Repainted strokes may differ slightly.** Some brushes use random numbers, which would make a still line flicker in animation. Step 1 also tests whether we can fix the random seed per stroke. If we cannot, animation will need brushes with their random settings turned off, and `make_brush` can make those.
