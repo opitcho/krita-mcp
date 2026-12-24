@@ -76,7 +76,7 @@ draw(doc="study.kra", layer="left/edge", replace=[1], brush={"name": "soft graph
      strokes=[{"points": [[514, 343, 0.1], [556, 325, 0.35], [596, 334, 0.15]]}])
 ```
 
-**Names.** A named group of strokes is one Krita layer, and `layer` is its name. `left/edge` is the layer `edge` in the folder `left`; `draw` creates both if they are missing. Every later call that replaces, copies, undoes, moves, hides or animates the group uses that name. You see the same names in Krita's layer list, so we need no second naming system.
+**Names.** A section is a named group of strokes. In the first version, each section has its own Krita layer, and `layer` is its name. `left/edge` is the layer `edge` in the folder `left`; `draw` creates both if they are missing. Every later call that replaces, copies, undoes, moves, hides or animates the group uses that name. You see the same names in Krita's layer list, so we need no second naming system.
 
 **Every section of a drawing has a name, and the names are how agents work together.** `draw` always needs one. A name says what the section is, such as `left/edge`, not who drew it or in what order. The parent hands out work by name ("draw `left`"), a correction points to a name ("make `left/edge` darker"), and an agent that continues later finds its way by reading the names. `open` lists them all, with the area each one covers.
 
@@ -88,7 +88,20 @@ draw(doc="study.kra", layer="left/edge", replace=[1], brush={"name": "soft graph
 3. It loads the brush's settings, applies `size` to a private copy, and leaves the brush selected in your Krita window alone.
 4. It passes a smooth curve through every point, with pressure and tilt blended along it. It uses a centripetal Catmull-Rom curve, which does not swing out when points are unevenly spaced. A stroke given as an SVG path skips this step: its curve is used exactly.
 5. The C++ library sends each curve to Krita as one pen stroke (`FreehandStrokeStrategy`) and waits until it is painted.
-6. The core stores the points and brush settings inside the `.kra` file, then returns the stroke numbers and the changed area.
+6. The core stores the strokes inside the `.kra` file, in the form shown below, then returns the stroke numbers and the changed area.
+
+**What is stored.** Two choices keep later improvements possible:
+
+- **A section and its layer are stored separately.** Each section has a name and the hidden id of the Krita layer it is painted on. In the first version, that is one layer per section. Later, `sky` and `hill` can share a layer so their paint blends, and still keep their own names. The id also means that renaming a layer in Krita does not lose its strokes.
+- **Strokes are stored in a neutral form.** A stroke holds its curve, pressure, tilt, time, color, size and opacity in plain units, the name of its brush, and the program that painted it, for now always `krita`. Settings that only Krita understands are kept apart, with the brush. Another paint program can then use the same strokes.
+
+```json
+{"sections": {"left/edge": {"layer": "{8f2c...}", "strokes": [
+    {"n": 0, "order": 41, "frame": 0, "painter": "krita", "brush": "soft graphite@1",
+     "size": 7, "color": "#2b2b2b", "points": [[512, 340, 0.2], [548, 322.5, 0.6], [597, 331, 0.3]]}]}},
+ "brushes": {"soft graphite@1": {"krita": "every Krita setting of this version"}}}
+```
+`order` counts strokes across the whole file, so a layer shared by two sections can be repainted in the right order.
 
 Step 6 makes corrections possible. To replace stroke 1, the core clears the layer and repaints its stored list with the new stroke in place. If you painted on that layer by hand, or a filter changed it, its pixels no longer match the stored list. The core then refuses to repaint, so that work is not lost.
 
