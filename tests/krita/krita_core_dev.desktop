@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=Krita/PythonPlugin
+X-KDE-Library=krita_core_dev
+X-Python-2-Compatible=false
+Name=Krita Core test helper
+Comment=Runs test code inside a test Krita. Never install it in a normal Krita.
