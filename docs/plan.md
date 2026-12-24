@@ -82,7 +82,7 @@ draw(doc="study.kra", layer="left/edge", replace=[1], brush={"name": "soft graph
 
 **What happens inside step 3:**
 1. The server checks the points and sends one request over the socket.
-2. The core checks that no other agent owns `left/edge`, then keeps a snapshot of its pixels.
+2. The core keeps a snapshot of the pixels of `left/edge`, for `undo` and in case something fails.
 3. It loads the brush's settings, applies `size` to a private copy, and leaves the brush selected in your Krita window alone.
 4. It passes a smooth curve through the points, with pressure and tilt blended along it.
 5. The C++ library sends each curve to Krita as one pen stroke (`FreehandStrokeStrategy`) and waits until it is painted.
@@ -140,7 +140,7 @@ Returns the stored strokes of a layer, with their numbers, points and brushes, s
 undo(doc, layer, steps=1)
 undo(doc="study.kra", layer="left/edge")
 ```
-Takes back the last calls that changed the pixels of this layer. It restores the snapshot, so the work of other agents stays. Krita's own undo has one history per file, which would take back whatever came last from anyone. We keep the last 20 calls per layer until Krita closes.
+Takes back the last calls that changed the pixels of this layer. It restores the snapshot, so other layers are not touched. If two agents drew on the same layer, it takes back the latest call, whoever made it. Krita's own undo has one history per file, which would take back whatever came last from anyone. We keep the last 20 calls per layer until Krita closes.
 
 ### See
 
