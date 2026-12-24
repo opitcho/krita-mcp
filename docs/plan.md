@@ -29,6 +29,7 @@ Two parts, in a new folder: `/Users/oscar/programming/krita-mcp`. The MCP server
 **How drawing works**
 - The agent places the strokes, each with its own pressure and a short group name, so it can be found and changed later.
 - The hand engine turns the points into a natural pen movement. It adds only small variations and can be turned off.
+- **It learns from real recordings.** OpenSketch, a free dataset of designers' sketches, has pressure and time at every point. The engine measures how speed, pressure, overlap and overshoot behave, then borrows the rhythm of a similar stroke for each new line.
 - `broken`, `overlapping` and `open` are starting styles that any stroke can change.
 - A simple list of strokes is kept, so a drawing can be checked, replayed or animated.
 
@@ -67,9 +68,6 @@ Two parts, in a new folder: `/Users/oscar/programming/krita-mcp`. The MCP server
 ## What we know so far
 - A natural pencil look and simple character movement work in script previews. Neither has been made in Krita or through the MCP yet.
 - If the C++ core can't be built, the fallback is Python only: whole-pixel points, no tilt, and strokes made of short pieces.
-
-## Questions for you (I'll use the default unless you change it)
-- Do you have a stylus or tablet, so the hand can learn from your real strokes? Default: no.
 
 ## When you say start
 - I'll install CMake and Ninja, download Krita's source and matching Qt files into the new folder, and begin step 1.
