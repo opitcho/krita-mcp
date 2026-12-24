@@ -9,7 +9,7 @@ A tool is an action an agent can call, such as `draw` or `view`. A brush is not 
 **The server** (Python, MIT) is what Claude Code or Codex starts. It exposes the 10 tools below, checks arguments, prepares pictures (grid lines, brush images), and passes the work to Krita. It opens Krita if it is closed. It only reads and writes files in `/Users/oscar/programming/drawing`.
 
 **The core** (GPL) is the plugin inside Krita, and the only part that changes a drawing. It has two pieces:
-- A Python plugin receives requests, checks who owns a layer, stores the strokes, and calls Krita's Python API. It listens on a socket file that only your macOS user can open, so there is no open port. It handles one request at a time, in order of arrival, so agents need no locks between them.
+- A Python plugin receives requests, stores the strokes, and calls Krita's Python API. It listens on a socket file that only your macOS user can open, so there is no open port. It handles one request at a time, in order of arrival, so agents need no locks between them.
 - A C++ library does the four things Python cannot do well. The Python plugin loads it with `ctypes`, so nothing inside `/Applications/krita.app` changes.
 
 ```cpp
