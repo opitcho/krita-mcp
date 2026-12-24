@@ -25,8 +25,9 @@ extern "C" {  // JSON text in and out, always called on Krita's main thread
 
 ```
 SKILL.md                 How do I work?            look, draw, look again, correct; naming layers; splitting work
-brushes/index.md         Which brush do I use?     one line per brush, grouped by family
-brushes/<family>.md      What does it look like?   a card with text and a picture for every brush
+brushes/index.md         Which kind of brush?      one line per family: pencils, inks, watercolours, textures...
+brushes/<family>.md      Which one in that family? one line per brush, and one small picture comparing them all
+brushes/<family>/<brush>.md   Is this the right one?   the full card: text, and the picture with every setting
 make-a-brush.md          None of them fits.        make a pencil from two pictures, step by step
 brush-settings.md        Which setting do I change?  what each setting does, with a small picture
 animate.md               How do I make it move?    timing, pauses, and when to draw new frames
@@ -43,7 +44,7 @@ Wide, dark, grainy line. Good for shading and firm outlines. Too heavy for fine 
 [picture: pressure 0.2 / 0.5 / 0.9 · size 5 / 15 / 40 · opacity 0.3 / 1 · tilt · patch]
 ```
 
-An agent reads the index, then opens only the family it needs. `brushes(name=...)` also returns the card of a single brush. Brushes made with `make_brush` get a card in the same way.
+**Brushes are found in three steps, so an agent never loads all 268 cards.** It reads the list of families, opens one family to compare its brushes, and opens the full card of the one or two it is considering. Large pictures appear only in the last step. `brushes(search=...)` jumps straight to the matching lines, and `brushes(name=...)` returns one full card. A brush made with `make_brush` is added to its family in the same way.
 
 The server serves these files to Claude Code. For Codex, we copy the same folder into its skills folder.
 
