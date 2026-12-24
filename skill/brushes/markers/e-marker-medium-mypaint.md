@@ -15,10 +15,10 @@ draw(doc, layer="color", brush={"name": "e) Marker Medium (mypaint)", "size": 17
      strokes=[{"points": [[294.4, 149.8, 1], [326.4, 149.8, 1], [342.4, 149.8, 1]]}, ...])
 ```
 
-**Settings** at size 20, pressure 0.6 unless the picture says otherwise. Pressure changes nearly nothing. The paint stays pale even at `opacity` 1; the example paints every stroke three times. Tilt does nothing.
+**Settings** at size 20, shown at 75 %, pressure 0.6 unless the picture says otherwise. Pressure changes nearly nothing. The paint stays pale even at `opacity` 1; the example paints every stroke three times. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](e-marker-medium-mypaint-settings.webp)
 
-**Mixing** at size 53. Mixes: yellow over blue turns grey-green, and it carries blue a little way out of the blue area. Even five layers stay pale.
+**Mixing** at size 53, shown at 75 %. Mixes: yellow over blue turns grey-green, and it carries blue a little way out of the blue area. Even five layers stay pale.
 
 ![Over another colour, in layers, dragged, and over thick paint](e-marker-medium-mypaint-mixing.webp)

@@ -15,10 +15,10 @@ draw(doc, layer="stem", brush={"name": "b) Basic-1", "size": 8, "color": "#5d6b2
      strokes=[{"points": [[473.6, 407.9, 0.49], [461.4, 300.5, 0.76], [431.8, 199.3, 0.76], [392.2, 117.4, 0.49]]}, ...])
 ```
 
-**Settings** at size 40, pressure 0.6 unless the picture says otherwise. Pressure and tilt do nothing: every line is the same.
+**Settings** at size 40, shown at 38 %, pressure 0.6 unless the picture says otherwise. Pressure and tilt do nothing: every line is the same.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](b-basic-1-settings.webp)
 
-**Mixing** at size 107. Covers completely, also thick paint. It picks up no paint from below.
+**Mixing** at size 107, shown at 38 %. Covers completely, also thick paint. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](b-basic-1-mixing.webp)

@@ -15,10 +15,10 @@ draw(doc, layer="ground", brush={"name": "d) Ink-3 Gpen", "size": 8, "color": "#
      strokes=[{"points": [[110.3, 483.9, 0.39], [275.5, 485.7, 0.76], [440.4, 483.5, 0.39]]}, ...])
 ```
 
-**Settings** at size 5, pressure 0.6 unless the picture says otherwise. Pressure changes the width: a hairline at 0.2, the full width at 0.9. The line stays black. Tilt does nothing.
+**Settings** at size 5, shown at 300 %, pressure 0.6 unless the picture says otherwise. Pressure changes the width: a hairline at 0.2, the full width at 0.9. The line stays black. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](d-ink-3-gpen-settings.webp)
 
-**Mixing** at size 13. Covers completely, also thick paint. It picks up no paint from below.
+**Mixing** at size 13, shown at 300 %. Covers completely, also thick paint. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](d-ink-3-gpen-mixing.webp)

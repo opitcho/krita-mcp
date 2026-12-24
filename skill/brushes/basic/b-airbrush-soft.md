@@ -15,10 +15,10 @@ draw(doc, layer="leaf", brush={"name": "b) Airbrush Soft", "size": 56.0, "color"
      strokes=[{"points": [[397.8, 121.9, 0.54], [450.3, 104.6, 0.87], [520.3, 103.6, 1], [590.1, 115.2, 0.87], [636.3, 136.0, 0.54]]}, ...])
 ```
 
-**Settings** at size 60, pressure 0.6 unless the picture says otherwise. Pressure changes how dark the paint is: pale at 0.2, nearly solid at 0.9. The visible line is much thinner than `size`, because the edge fades out over most of the tip. Tilt does nothing.
+**Settings** at size 60, shown at 25 %, pressure 0.6 unless the picture says otherwise. Pressure changes how dark the paint is: pale at 0.2, nearly solid at 0.9. The visible line is much thinner than `size`, because the edge fades out over most of the tip. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](b-airbrush-soft-settings.webp)
 
-**Mixing** at size 160. Covers little: yellow over blue is a mist. Layers of one colour get darker, five are nearly solid in the middle. It picks up no paint from below.
+**Mixing** at size 160, shown at 25 %. Covers little: yellow over blue is a mist. Layers of one colour get darker, five are nearly solid in the middle. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](b-airbrush-soft-mixing.webp)

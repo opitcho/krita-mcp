@@ -15,10 +15,10 @@ draw(doc, layer="color", brush={"name": "e) Marker Details", "size": 20.0, "colo
      strokes=[{"points": [[206.4, 164.8, 0.8], [238.4, 164.8, 0.8], [270.4, 164.8, 0.8], [302.4, 164.8, 0.8], [334.4, 164.8, 0.8]]}, ...])
 ```
 
-**Settings** at size 20, pressure 0.6 unless the picture says otherwise. Pressure changes how dark the paint is and, a little, the width: pale at 0.2, solid at 0.9. Tilt does nothing.
+**Settings** at size 20, shown at 75 %, pressure 0.6 unless the picture says otherwise. Pressure changes how dark the paint is and, a little, the width: pale at 0.2, solid at 0.9. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](e-marker-details-settings.webp)
 
-**Mixing** at size 53. Covers well at pressure 0.6. Two layers are solid. It picks up no paint from below.
+**Mixing** at size 53, shown at 75 %. Covers well at pressure 0.6. Two layers are solid. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](e-marker-details-mixing.webp)

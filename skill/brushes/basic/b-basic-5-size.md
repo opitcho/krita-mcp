@@ -15,10 +15,10 @@ draw(doc, layer="leaf", brush={"name": "b) Basic-5 Size", "size": 27.20000000000
      strokes=[{"points": [[397.8, 121.9, 0.49], [450.3, 104.6, 0.78], [520.3, 103.6, 0.9], [590.1, 115.2, 0.78], [636.3, 136.0, 0.49]]}, ...])
 ```
 
-**Settings** at size 40, pressure 0.6 unless the picture says otherwise. Pressure changes only the width: a hairline at 0.2, nearly the full size at 0.9. At 0.6 it has less than half of the full width. Tilt does nothing.
+**Settings** at size 40, shown at 38 %, pressure 0.6 unless the picture says otherwise. Pressure changes only the width: a hairline at 0.2, nearly the full size at 0.9. At 0.6 it has less than half of the full width. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](b-basic-5-size-settings.webp)
 
-**Mixing** at size 107. Covers completely, also thick paint. It picks up no paint from below.
+**Mixing** at size 107, shown at 38 %. Covers completely, also thick paint. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](b-basic-5-size-mixing.webp)

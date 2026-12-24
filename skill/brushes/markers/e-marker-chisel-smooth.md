@@ -15,10 +15,10 @@ draw(doc, layer="color", brush={"name": "e) Marker Chisel Smooth", "size": 24.0,
      strokes=[{"points": [[357.6, 160.4, 0.8, 60, 0], [357.6, 184.4, 0.8, 60, 0]]}, ...])
 ```
 
-**Settings** at size 60, pressure 0.6 unless the picture says otherwise. Tilt is the main control. At tilt 0 the line is about a tenth of `size`; at `tilt_x` 60 the nib is as wide as it gets, and the direction of the stroke decides how much of it shows. Pressure changes how dark the paint is, not the width.
+**Settings** at size 60, shown at 25 %, pressure 0.6 unless the picture says otherwise. Tilt is the main control. At tilt 0 the line is about a tenth of `size`; at `tilt_x` 60 the nib is as wide as it gets, and the direction of the stroke decides how much of it shows. Pressure changes how dark the paint is, not the width.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](e-marker-chisel-smooth-settings.webp)
 
-**Mixing** at size 160. At tilt 0, as on this sheet, it leaves thin yellow lines that cover blue well. Layers get darker. It picks up no paint from below.
+**Mixing** at size 160, shown at 25 %. At tilt 0, as on this sheet, it leaves thin yellow lines that cover blue well. Layers get darker. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](e-marker-chisel-smooth-mixing.webp)

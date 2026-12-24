@@ -15,10 +15,10 @@ draw(doc, layer="lines", brush={"name": "h) Charcoal Pencil Thin", "size": 6, "c
      strokes=[{"points": [[363.0, 237.1, 0.41], [374.9, 243.8, 0.56], [384.4, 257.6, 0.71], [393.4, 277.9, 0.83], [400.6, 303.7, 0.92]]}, ...])
 ```
 
-**Settings** at size 6, pressure 0.6 unless the picture says otherwise. Pressure changes strength and, a little, the width: pale at 0.2, broken grey at 0.5, black at 0.9. Tilt does nothing.
+**Settings** at size 6, shown at 250 %, pressure 0.6 unless the picture says otherwise. Pressure changes strength and, a little, the width: pale at 0.2, broken grey at 0.5, black at 0.9. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](h-charcoal-pencil-thin-settings.webp)
 
-**Mixing** at size 16. Covers partly, with gaps. Layers get darker. It picks up no paint from below.
+**Mixing** at size 16, shown at 250 %. Covers partly, with gaps. Layers get darker. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](h-charcoal-pencil-thin-mixing.webp)

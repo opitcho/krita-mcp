@@ -15,10 +15,10 @@ draw(doc, layer="leaf", brush={"name": "b) Basic-5 Size Opacity", "size": 28.8, 
      strokes=[{"points": [[397.8, 121.9, 0.51], [450.3, 104.6, 0.83], [520.3, 103.6, 0.95], [590.1, 115.2, 0.83], [636.3, 136.0, 0.51]]}, ...])
 ```
 
-**Settings** at size 40, pressure 0.6 unless the picture says otherwise. Pressure changes width and strength together: a thin pale line at 0.2, a wide solid one at 0.9. Tilt does nothing.
+**Settings** at size 40, shown at 38 %, pressure 0.6 unless the picture says otherwise. Pressure changes width and strength together: a thin pale line at 0.2, a wide solid one at 0.9. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](b-basic-5-size-opacity-settings.webp)
 
-**Mixing** at size 107. Covers partly at pressure 0.6, fully at high pressure. Layers get darker. It picks up no paint from below.
+**Mixing** at size 107, shown at 38 %. Covers partly at pressure 0.6, fully at high pressure. Layers get darker. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](b-basic-5-size-opacity-mixing.webp)

@@ -15,10 +15,10 @@ draw(doc, layer="night", brush={"name": "a) Eraser Soft", "size": 14},
      strokes=[{"points": [[362.0, 531.6, 0.37], [397.2, 532.5, 0.55], [432.3, 531.0, 0.37]]}, ...])
 ```
 
-**Settings** at size 60, pressure 0.6 unless the picture says otherwise. Pressure changes how much is removed, and the width a little. At pressure 0.6 about a third of the paint is left. Tilt does nothing.
+**Settings** at size 60, shown at 25 %, pressure 0.6 unless the picture says otherwise. Pressure changes how much is removed, and the width a little. At pressure 0.6 about a third of the paint is left. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](a-eraser-soft-settings.webp)
 
-**Mixing** at size 160. It thins every colour in the same way. One stroke at pressure 0.6 does not go down to the empty layer.
+**Mixing** at size 160, shown at 25 %. It thins every colour in the same way. One stroke at pressure 0.6 does not go down to the empty layer.
 
 ![Over another colour, in layers, dragged, and over thick paint](a-eraser-soft-mixing.webp)

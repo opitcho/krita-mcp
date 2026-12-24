@@ -15,10 +15,10 @@ draw(doc, layer="ground", brush={"name": "d) Ink-2 Fineliner", "size": 5, "color
      strokes=[{"points": [[110.3, 483.9, 0.33], [275.5, 485.7, 0.64], [440.4, 483.5, 0.33]]}, ...])
 ```
 
-**Settings** at size 5, pressure 0.6 unless the picture says otherwise. Pressure changes the width only a little. A setting makes fast strokes thinner; the sheet does not test it. Tilt does nothing.
+**Settings** at size 5, shown at 300 %, pressure 0.6 unless the picture says otherwise. Pressure changes the width only a little. A setting makes fast strokes thinner; the sheet does not test it. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](d-ink-2-fineliner-settings.webp)
 
-**Mixing** at size 13. Covers completely, also thick paint. It picks up no paint from below.
+**Mixing** at size 13, shown at 300 %. Covers completely, also thick paint. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](d-ink-2-fineliner-mixing.webp)

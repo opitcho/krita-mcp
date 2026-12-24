@@ -15,10 +15,10 @@ draw(doc, layer="night", brush={"name": "a) Eraser Small", "size": 8},
      strokes=[{"points": [[362.0, 531.6, 0.35], [397.2, 532.5, 0.52], [432.3, 531.0, 0.35]]}, ...])
 ```
 
-**Settings** at size 25, pressure 0.6 unless the picture says otherwise. Pressure changes the width, not how much is removed. `opacity` below 1 leaves a part of the paint. Tilt does nothing.
+**Settings** at size 25, shown at 60 %, pressure 0.6 unless the picture says otherwise. Pressure changes the width, not how much is removed. `opacity` below 1 leaves a part of the paint. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](a-eraser-small-settings.webp)
 
-**Mixing** at size 67. It removes every colour in the same way, thick paint too, down to the empty layer.
+**Mixing** at size 67, shown at 60 %. It removes every colour in the same way, thick paint too, down to the empty layer.
 
 ![Over another colour, in layers, dragged, and over thick paint](a-eraser-small-mixing.webp)

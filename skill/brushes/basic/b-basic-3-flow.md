@@ -15,10 +15,10 @@ draw(doc, layer="stem", brush={"name": "b) Basic-3 Flow", "size": 8, "color": "#
      strokes=[{"points": [[473.6, 407.9, 0.61], [461.4, 300.5, 0.95], [431.8, 199.3, 0.95], [392.2, 117.4, 0.61]]}, ...])
 ```
 
-**Settings** at size 40, pressure 0.6 unless the picture says otherwise. Pressure changes how fast the paint builds up. From 0.5 the line is nearly solid. The width stays the same. Tilt does nothing.
+**Settings** at size 40, shown at 38 %, pressure 0.6 unless the picture says otherwise. Pressure changes how fast the paint builds up. From 0.5 the line is nearly solid. The width stays the same. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](b-basic-3-flow-settings.webp)
 
-**Mixing** at size 107. Covers well: yellow over blue stays yellow, with softer edges. It picks up no paint from below.
+**Mixing** at size 107, shown at 38 %. Covers well: yellow over blue stays yellow, with softer edges. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](b-basic-3-flow-mixing.webp)

@@ -15,10 +15,10 @@ draw(doc, layer="night", brush={"name": "a) Eraser Circle", "size": 9},
      strokes=[{"points": [[362.0, 531.6, 0.33], [397.2, 532.5, 0.48], [432.3, 531.0, 0.33]]}, ...])
 ```
 
-**Settings** at size 50, pressure 0.6 unless the picture says otherwise. Pressure changes the width, not how much is removed. `opacity` below 1 leaves a part of the paint. Tilt does nothing.
+**Settings** at size 50, shown at 30 %, pressure 0.6 unless the picture says otherwise. Pressure changes the width, not how much is removed. `opacity` below 1 leaves a part of the paint. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](a-eraser-circle-settings.webp)
 
-**Mixing** at size 133. It removes every colour in the same way, thick paint too, down to the empty layer.
+**Mixing** at size 133, shown at 30 %. It removes every colour in the same way, thick paint too, down to the empty layer.
 
 ![Over another colour, in layers, dragged, and over thick paint](a-eraser-circle-mixing.webp)

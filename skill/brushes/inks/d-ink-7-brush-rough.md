@@ -15,10 +15,10 @@ draw(doc, layer="ground", brush={"name": "d) Ink-7 Brush Rough", "size": 17, "co
      strokes=[{"points": [[110.3, 483.9, 0.31], [275.5, 485.7, 0.6], [440.4, 483.5, 0.31]]}, ...])
 ```
 
-**Settings** at size 25, pressure 0.6 unless the picture says otherwise. Pressure changes the width: nearly nothing at 0.2, the full width at 0.9. The patch in the picture is one long stroke: its first quarter is solid, the rest is grainy. Tilt does nothing.
+**Settings** at size 25, shown at 60 %, pressure 0.6 unless the picture says otherwise. Pressure changes the width: nearly nothing at 0.2, the full width at 0.9. The patch in the picture is one long stroke: its first quarter is solid, the rest is grainy. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](d-ink-7-brush-rough-settings.webp)
 
-**Mixing** at size 67. Covers completely as long as the stroke is short. It picks up no paint from below.
+**Mixing** at size 67, shown at 60 %. Covers completely as long as the stroke is short. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](d-ink-7-brush-rough-mixing.webp)

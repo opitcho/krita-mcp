@@ -30,6 +30,8 @@ async def paint(server, drawings, doc, width, height, calls):
     old = {}
     if (drawings / doc).exists():
         answer = json.loads((await server.call("open", doc=doc)).content[0].text)
+        if (answer["width"], answer["height"]) != (width, height):      # painted before at another size
+            return await paint(server, drawings, f"{doc[:-4]}-{width}.kra", width, height, calls)
         old = {one["name"]: one for one in answer["layers"]}
     else:
         await server.call("open", doc=doc, width=width, height=height)
@@ -112,8 +114,9 @@ def write(family, key):
     for name, card in family.BRUSHES.items():
         s, size = slug(name), card["sheet"]
         rows.append(f"| [{name}]({key}/{s}.md) | {card['what']} | {card['good']} | {card['weak']} |")
-        painted = f" at size {size:g}" if card.get("sized", True) else ""
-        mixed = f" at size {round(size * 8 / 3)}" if card.get("sized", True) else ""
+        shown = "" if size == 15 else f", shown at {round(1500 / size)} %"
+        painted = f" at size {size:g}{shown}" if card.get("sized", True) else ""
+        mixed = f" at size {round(size * 8 / 3)}{shown}" if card.get("sized", True) else ""
         (BRUSHES / key / f"{s}.md").write_text(f"""# {name}
 
 {card['what']}

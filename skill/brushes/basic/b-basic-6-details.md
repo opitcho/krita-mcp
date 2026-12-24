@@ -15,10 +15,10 @@ draw(doc, layer="stem", brush={"name": "b) Basic-6 Details", "size": 14, "color"
      strokes=[{"points": [[473.6, 407.9, 0.55], [461.4, 300.5, 0.86], [431.8, 199.3, 0.86], [392.2, 117.4, 0.55]]}, ...])
 ```
 
-**Settings** at size 7.5, pressure 0.6 unless the picture says otherwise. Pressure changes width and strength: almost nothing at 0.2, dark at 0.9. Tilt does nothing.
+**Settings** at size 7.5, shown at 200 %, pressure 0.6 unless the picture says otherwise. Pressure changes width and strength: almost nothing at 0.2, dark at 0.9. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](b-basic-6-details-settings.webp)
 
-**Mixing** at size 20. Covers partly at pressure 0.6. Layers get darker, five are solid. It picks up no paint from below.
+**Mixing** at size 20, shown at 200 %. Covers partly at pressure 0.6. Layers get darker, five are solid. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](b-basic-6-details-mixing.webp)

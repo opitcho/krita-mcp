@@ -15,10 +15,10 @@ draw(doc, layer="lines", brush={"name": "h) Chalk Soft", "size": 16, "color": "#
      strokes=[{"points": [[363.0, 237.1, 0.32], [374.9, 243.8, 0.45], [384.4, 257.6, 0.57], [393.4, 277.9, 0.66], [400.6, 303.7, 0.74]]}, ...])
 ```
 
-**Settings** at size 60, pressure 0.6 unless the picture says otherwise. Pressure decides how much paper stays open: a few dots at 0.2, solid at 0.9. The width stays the same. Tilt does nothing.
+**Settings** at size 60, shown at 25 %, pressure 0.6 unless the picture says otherwise. Pressure decides how much paper stays open: a few dots at 0.2, solid at 0.9. The width stays the same. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](h-chalk-soft-settings.webp)
 
-**Mixing** at size 160. Covers well, with open dots at the edges. Five layers are solid. It picks up no paint from below.
+**Mixing** at size 160, shown at 25 %. Covers well, with open dots at the edges. Five layers are solid. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](h-chalk-soft-mixing.webp)

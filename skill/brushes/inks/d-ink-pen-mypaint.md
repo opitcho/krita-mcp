@@ -15,10 +15,10 @@ draw(doc, layer="ground", brush={"name": "d) Ink pen (mypaint)", "size": 5, "col
      strokes=[{"points": [[110.3, 483.9, 0.29], [275.5, 485.7, 0.56], [440.4, 483.5, 0.29]]}, ...])
 ```
 
-**Settings** at size 5, pressure 0.6 unless the picture says otherwise. Pressure does nothing on the sheet. The blot at the start grows with the size. `opacity` makes the line paler. Tilt does nothing.
+**Settings** at size 5, shown at 300 %, pressure 0.6 unless the picture says otherwise. Pressure does nothing on the sheet. The blot at the start grows with the size. `opacity` makes the line paler. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](d-ink-pen-mypaint-settings.webp)
 
-**Mixing** at size 13. Covers completely, also thick paint. It picks up no paint from below.
+**Mixing** at size 13, shown at 300 %. Covers completely, also thick paint. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](d-ink-pen-mypaint-mixing.webp)

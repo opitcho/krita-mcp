@@ -15,10 +15,10 @@ draw(doc, layer="stem", brush={"name": "b) Basic-2 Opacity", "size": 8, "color":
      strokes=[{"points": [[473.6, 407.9, 0.52], [461.4, 300.5, 0.81], [431.8, 199.3, 0.81], [392.2, 117.4, 0.52]]}, ...])
 ```
 
-**Settings** at size 40, pressure 0.6 unless the picture says otherwise. Pressure changes how see-through the paint is: pale at 0.2, nearly solid at 0.9. The width stays the same. Tilt does nothing.
+**Settings** at size 40, shown at 38 %, pressure 0.6 unless the picture says otherwise. Pressure changes how see-through the paint is: pale at 0.2, nearly solid at 0.9. The width stays the same. Tilt does nothing.
 
 ![Pressure, size, opacity, tilt, and strokes side by side](b-basic-2-opacity-settings.webp)
 
-**Mixing** at size 107. Covers partly at pressure 0.6: the colour below stays visible. Within one stroke the tone is even; a second stroke makes it darker, and five are solid. It picks up no paint from below.
+**Mixing** at size 107, shown at 38 %. Covers partly at pressure 0.6: the colour below stays visible. Within one stroke the tone is even; a second stroke makes it darker, and five are solid. It picks up no paint from below.
 
 ![Over another colour, in layers, dragged, and over thick paint](b-basic-2-opacity-mixing.webp)
