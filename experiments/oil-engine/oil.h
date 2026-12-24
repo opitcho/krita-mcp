@@ -34,8 +34,19 @@ inline float bell(float v) { return std::exp(-v * v); }
 // 1/sqrt(reflectance) lies between a plain average and the darker Kubelka-Munk average.
 inline float toLinear(float s) { return s <= .04045f ? s / 12.92f : std::pow((s + .055f) / 1.055f, 2.4f); }
 inline float toSrgb(float l) { l = clamp(l, 0, 1); return l <= .0031308f ? l * 12.92f : 1.055f * std::pow(l, 1 / 2.4f) - .055f; }
-inline Color pigment(float r, float g, float b) { Color k; const float v[3] = {r, g, b}; for (int i = 0; i < 3; ++i) k.c[i] = 1 / std::sqrt(std::max(.012f, toLinear(v[i]))); return k; }
-inline float reflect(float k) { return 1 / (k * k); }
+// Real paints reflect a little of the neighbouring colours too, so three overlapping bands are used instead of plain RGB.
+inline Color pigment(float r, float g, float b)
+{
+    r = toLinear(r); g = toLinear(g); b = toLinear(b);
+    const float v[3] = {.95f * r + .05f * g, .75f * g + .25f * b, .87f * b + .13f * g}; Color k;
+    for (int i = 0; i < 3; ++i) k.c[i] = 1 / std::sqrt(std::max(.004f, v[i]));
+    return k;
+}
+inline void unpigment(const Color &k, float *rgb)      // back to linear RGB
+{
+    const float r = 1 / (k.c[0] * k.c[0]), g = 1 / (k.c[1] * k.c[1]), b = 1 / (k.c[2] * k.c[2]), det = .75f * .87f - .25f * .13f;
+    rgb[1] = std::max(0.f, (.87f * g - .25f * b) / det); rgb[2] = std::max(0.f, (.75f * b - .13f * g) / det); rgb[0] = std::max(0.f, (r - .05f * rgb[1]) / .95f);
+}
 inline Color blend(const Color &a, const Color &b, float t) { return {{mixf(a.c[0], b.c[0], t), mixf(a.c[1], b.c[1], t), mixf(a.c[2], b.c[2], t)}}; }
 
 // Smooth noise from -1 to 1. The same seed always gives the same numbers.
@@ -105,10 +116,10 @@ inline void Canvas::paint(const Stroke &s)
     }
 
     // 2. The brush. Lengths are fractions of its width W.
-    const float W = s.size, film = .020f * W;
+    const float W = s.size, film = std::max(.020f * W, .55f * m_scale);
     const uint32_t q = s.seed * 7919u + 13;
     const int J = int(W * 1.16f) + 2;
-    struct Strip { float load, reach, spill, lag; Color color, source; };
+    struct Strip { float load, reach, spill, lag, lift, begin; Color color, source; };
     std::vector<Strip> comb(J);
     for (int j = 0; j < J; ++j) {
         const float v = (j - (J - 1) * .5f) / W;                        // -0.58 to 0.58
@@ -116,7 +127,9 @@ inline void Canvas::paint(const Stroke &s)
         b.load = s.load * clamp(1 + .55f * noise(v * 5, 3, q) + .35f * noise(v * 17, 5, q), .15f, 2);
         b.reach = .22f + .20f * noise(v * 6, 11, q) + .22f * noise(v * 26, 12, q) + .16f * noise(v * W * .45f, 13, q) + 1.1f * std::pow(std::fabs(v) * 1.82f, 12.f);
         b.spill = 0;
-        b.lag = W * (.05f * noise(v * 7, 14, q) + .07f * noise(v * 24, 15, q) + .04f * noise(v * 60, 16, q));      // bristles end at different places
+        b.lag = W * (.05f * noise(v * 7, 14, q) + .07f * noise(v * 24, 15, q) + .04f * noise(v * 60, 16, q));      // bristles start and end at different places
+        b.begin = W * clamp(.05f + .06f * noise(v * 4, 19, q) + .012f * noise(v * 15, 20, q) + .25f * v * v, 0, .2f);
+        b.lift = clamp(.16f + .16f * noise(v * 8, 17, q) + .16f * noise(v * 31, 18, q), 0, .5f);
         const float tone = 1 + .05f * noise(v * 9, 21, q) + .03f * noise(v * 40, 22, q);      // never mixed perfectly
         b.source = {{s.color.c[0] * tone, s.color.c[1] * tone, s.color.c[2] * tone}}; b.color = b.source;
     }
@@ -140,9 +153,10 @@ inline void Canvas::paint(const Stroke &s)
             add(x, y, a * strength * .105f * W, comb[j].color);
         }
     };
-    squeeze(line[0], -1, step(.45f, 1.3f, s.load) * step(.15f, .7f, line[0].p), q + 100);
+    squeeze(line[0], -1, step(.5f, 1.6f, s.load) * step(.15f, .7f, line[0].p) * (.75f + .45f * noise(1, 2, q)), q + 100);
 
     // 4. The sweep. Every pixel between two positions of the comb is visited once.
+    const float still = step(.35f, .7f, line[N - 1].p);                 // still pressed at the end, or lifted
     const float runs = 7.5f * W;                                        // the brush empties over about eight widths
     std::vector<float> flow(J);
     for (int i = 0; i + 1 < N; ++i) {
@@ -174,15 +188,16 @@ inline void Canvas::paint(const Stroke &s)
 
                 // Does this bristle touch? Long ones reach first; paint on the brush fills the valleys of the cloth.
                 const float full = std::min(1.f, br.load), relief = thread(x, y) / weave * std::exp(-p.h / (1.2f * weave));
-                const float t = float(i) - std::max(0.f, br.lag + .07f * W) * step(1.2f, .4f, S), press = t < 0 ? 0 : line[std::clamp(int(t + 2 * br.lag * step(0, 1, S)), 0, N - 1)].p;
-                const float touch = step(-.07f, .11f, 1.25f * press - br.reach * (1.45f - .5f * full) + .22f * relief - .2f + .35f * full - .75f * (1 - full) * (1 - full));
+                if (i < br.begin) continue;
+                const float soft = step(0, .12f, (i - br.begin) / W), press = line[std::clamp(int(i + 2 * br.lag * step(.3f, 1.2f, S)), 0, N - 1)].p;
+                const float touch = step(-.07f, .11f, 1.25f * press - br.reach * (1.45f - .5f * full) + .22f * relief - .2f + .35f * full - .75f * (1 - full) * (1 - full)) * mixf(step(0, .10f, float(N - 1 - i) / W - br.lift), 1, still);
                 if (touch <= 0) continue;
 
                 // Take: paint that is higher than the gap under the bristle is pushed along.
-                const float gap = film * clamp(1 + .9f * mark, .12f, 3) * (1.35f - .6f * press), take = touch * .55f * std::max(0.f, p.h - gap);
+                const float gap = film * clamp(1 + .9f * mark, .12f, 3) * (1.35f - .6f * press), take = touch * (.15f + .40f * soft) * std::max(0.f, p.h - gap);
                 if (take > 0) {
                     br.color = blend(br.color, p.top, (.25f + .75f * s.mix) * take / (take + film * 26 * (.25f + br.load)));
-                    br.load += .6f * take / film / runs; br.spill += .8f * take;
+                    br.load += .6f * take / film / runs; br.spill += .8f * take * soft;
                     p.h -= take; p.top = blend(p.top, p.deep, .25f);
                 }
                 // Give: what the brush carries, more under ridges than in furrows. Pushed paint falls behind unevenly.
@@ -204,9 +219,9 @@ inline void Canvas::paint(const Stroke &s)
             float mean = 0, spill = 0; const int band = std::max(2, int(W * .10f)), edge = int((J - 1) * .5f + side * .42f * W);
             for (int k = 0; k < band; ++k) { Strip &t = comb[int((J - 1) * .5f + side * (.5f * W - k))]; mean += t.load / band; spill += t.spill / band; t.spill *= .985f; }
             const float burst = std::max(.12f, .5f + .7f * noise(S * 2.6f, side * 7.f, q + 50) + .6f * noise(S * 8, side * 9.f, q + 51));
-            const float amount = (step(.35f, 1.0f, mean) * .085f * W + .10f * spill) * burst * step(.2f, .6f, a.p);
+            const float amount = (step(.35f, 1.0f, mean) * .085f * W + .10f * spill) * burst * step(.2f, .6f, a.p) * mixf(step(.05f, .3f, float(N - i) / W), 1, still);
             if (amount < .02f * film) continue;
-            const float r = W * (.024f + .012f * noise(S * 5, side * 3.f, q + 52)), at = side * W * (.515f + .022f * noise(S * 2.4f, side * 5.f, q + 53) + .016f * noise(S * 9, side * 5.f, q + 54) + .006f * noise(S * 30, side * 5.f, q + 55));
+            const float r = std::max(.8f * m_scale, W * (.024f + .012f * noise(S * 5, side * 3.f, q + 52))), at = side * W * (.515f + .022f * noise(S * 2.4f, side * 5.f, q + 53) + .016f * noise(S * 9, side * 5.f, q + 54) + .006f * noise(S * 30, side * 5.f, q + 55));
             for (float o = -2.4f * r; o <= 2.4f * r; o += 1) {
                 const float want = amount * bell(o / r);
                 drop(a.x - a.dy * (at + o), a.y + a.dx * (at + o), want, comb[edge].color);
@@ -218,7 +233,7 @@ inline void Canvas::paint(const Stroke &s)
     squeeze(line[N - 1], 1, step(.3f, 1.1f, left) * step(.35f, .9f, line[N - 1].p), q + 200);
     float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
     for (const P &p : line) { x0 = std::min(x0, p.x); y0 = std::min(y0, p.y); x1 = std::max(x1, p.x); y1 = std::max(y1, p.y); }
-    settle(int(x0 - W), int(y0 - W), int(x1 + W), int(y1 + W), 2);
+    settle(int(x0 - W), int(y0 - W), int(x1 + W), int(y1 + W), 3);
 }
 
 // Thick paint keeps its shape, but the sharpest edges sink.
@@ -230,7 +245,7 @@ inline void Canvas::settle(int x0, int y0, int x1, int y1, int rounds)
     for (int r = 0; r < rounds; ++r) {
         for (int y = y0; y <= y1; ++y) for (int x = x0; x <= x1; ++x) {
             const size_t i = size_t(y) * w + x; const float c = cells[i].h; float sum = 0;
-            for (const long o : {-1l, 1l, -long(w), long(w)}) { const float n = cells[i + o].h; if (c > 0 && n > 0) { const float t = n - c; sum += t * (std::fabs(t) > .8f ? .20f : .07f); } }
+            for (const long o : {-1l, 1l, -long(w), long(w)}) { const float n = cells[i + o].h; if (c > 0 && n > 0) { const float t = n - c; sum += t * (std::fabs(t) > .7f * m_scale * .5f ? .21f : .07f); } }
             d[size_t(y - y0) * cw + x - x0] = sum;
         }
         for (int y = y0; y <= y1; ++y) for (int x = x0; x <= x1; ++x) { float &v = cells[size_t(y) * w + x].h; v = std::max(0.f, v + d[size_t(y - y0) * cw + x - x0]); }
@@ -251,9 +266,10 @@ inline std::vector<float> Canvas::light(float az) const
         for (int k = 1; k <= 14; ++k) { const float d = k * m_scale * .9f, rise = at(int(x + std::cos(az) * d), int(y - std::sin(az) * d)) - z[i] - d * std::tan(el) * .9f; shade = std::max(shade, rise / (1.5f * m_scale)); }
         shade = clamp(shade, 0, 1) * .55f;
         const float body = step(.05f, .75f, p.h / m_scale), lit = (.30f + .70f * dif / lz) * (1 - shade);
-        const float gloss = (.30f * std::pow(hf, 110.f) + .02f * std::pow(hf, 16.f)) * (1 - shade) * body;
+        const float gloss = (.22f * std::pow(hf, 120.f) + .02f * std::pow(hf, 16.f)) * (1 - shade) * body;
         const float a = std::max(body, body + (1 - body) * shade * .6f);       // thick paint also throws a shadow on the bare canvas
-        for (int c = 0; c < 3; ++c) out[i * 4 + c] = clamp((reflect(p.top.c[c]) * lit + gloss) * (a > 0 ? body / a : 0), 0, 1);
+        float rgb[3]; unpigment(p.top, rgb);
+        for (int c = 0; c < 3; ++c) out[i * 4 + c] = clamp((rgb[c] * lit + gloss) * (a > 0 ? body / a : 0), 0, 1);
         out[i * 4 + 3] = a;
     }
     return out;
