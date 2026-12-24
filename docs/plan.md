@@ -21,7 +21,7 @@ extern "C" {  // JSON text in and out, always called on Krita's main thread
 }
 ```
 
-**The skill** is a folder of short pages that teach an agent to draw with these tools. The agent always reads `SKILL.md`. It opens another page only when it has the question that page answers:
+**The skill** is a folder of short pages that teach an agent to draw with these tools. `SKILL.md` comes first and lists the others, each with the question it answers. The agent opens whichever it wants:
 
 ```
 SKILL.md                 How do I work?            look, draw, look again, correct; naming layers; splitting work
@@ -44,7 +44,9 @@ Wide, dark, grainy line. Good for shading and firm outlines. Too heavy for fine 
 [picture: pressure 0.2 / 0.5 / 0.9 · size 5 / 15 / 40 · opacity 0.3 / 1 · tilt · patch]
 ```
 
-**Brushes are found in three steps, so an agent never loads all 268 cards.** It reads the list of families, opens one family to compare its brushes, and opens the full card of the one or two it is considering. Large pictures appear only in the last step. `brushes(search=...)` jumps straight to the matching lines, and `brushes(name=...)` returns one full card. A brush made with `make_brush` is added to its family in the same way.
+**Brushes are described at three levels of detail:** the list of families, a page per family, and a full card per brush. Each level says what the next one contains and gives its path. The agent decides what to open, and how much. `brushes(search=...)` returns the matching lines, and `brushes(name=...)` returns a full card. A brush made with `make_brush` is added to its family in the same way.
+
+**The whole skill follows this rule.** A page states what exists, what it does and where to find more. It does not tell the agent how many pages to read or which choice to make.
 
 The server serves these files to Claude Code. For Codex, we copy the same folder into its skills folder.
 
