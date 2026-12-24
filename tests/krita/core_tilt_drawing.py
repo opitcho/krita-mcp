@@ -29,13 +29,13 @@ if not busy: d.unlock()
 print("1.4 the user's stroke is open:", busy)
 r=call(lib.core_paint, job(d,l,[stroke(wave(100,1100,150,30,200),color="#b03020")])); seen=[]
 t=time.time(); g=0
-while time.time()-t<2: seen.append(json.dumps(call(lib.core_place,r["job"]))); g=max(g,spin(.03))
+while time.time()-t<2: seen.append(json.dumps(call(lib.core_place,json.dumps([r["job"]])))); g=max(g,spin(.03))
 print("    while the button is down, agent's answers:", sorted(set(seen)), "| longest pause %.0f ms"%(g*1000))
 for i in range(20): ev(QEvent.MouseMove,W*(.5+.01*i),H*.5,Qt.NoButton,Qt.LeftButton); spin(.005)
 ev(QEvent.MouseButtonRelease,W*.7,H*.5,Qt.LeftButton,Qt.NoButton); spin(.5); d.waitForDone(); mine=px(l)
 seen=[]; t=time.time()
 while time.time()-t<8:
-    q=call(lib.core_place,r["job"]); seen.append(json.dumps(q)); spin(.02)
+    q=call(lib.core_place,json.dumps([r["job"]])); seen.append(json.dumps(q)); spin(.02)
     if q.get("done") or "error" in q: break
 d.waitForDone(); both=px(l); print("    after release:", list(dict.fromkeys(seen)), "| user painted:", mine!=start, "| agent placed:", both!=mine)
 undo(); print("    undo 1 removes the agent's stroke:", px(l)==mine); undo(); print("    undo 2 removes the user's stroke:", px(l)==start)
