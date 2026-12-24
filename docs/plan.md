@@ -21,17 +21,19 @@ extern "C" {  // JSON text in and out, always called on Krita's main thread
 }
 ```
 
-**The skill** teaches. The tool descriptions say how to call a tool, and the skill says how to draw well with it. An agent reads `SKILL.md` first and opens another file only when it needs it:
+**The skill** is a folder of short pages that teach an agent to draw with these tools. The agent always reads `SKILL.md`. It opens another page only when it has the question that page answers:
 
 ```
-SKILL.md        the working loop: look, draw, look again, correct; how to name layers; how to split work
-brushes.md      index: one line per brush, grouped by family, and which family suits what
-brushes/        one page per family, with a card for every installed brush
-settings.md     what each brush setting does, by engine, with examples
-pencil.md       worked example: how pencil and paper behave, and the calls that produce it
-animation.md    timing, holds, overlapping movement, frame-by-frame drawing
-krita-api.md    every Krita method that the `krita` tool accepts, generated from Krita's own API file
+SKILL.md                 How do I work?            look, draw, look again, correct; naming layers; splitting work
+brushes/index.md         Which brush do I use?     one line per brush, grouped by family
+brushes/<family>.md      What does it look like?   a card with text and a picture for every brush
+make-a-brush.md          None of them fits.        make a pencil from two pictures, step by step
+brush-settings.md        Which setting do I change?  what each setting does, with a small picture
+animate.md               How do I make it move?    timing, pauses, and when to draw new frames
+krita-methods.md         The tools can't do this.  what the `krita` tool can call: masks, filters, text and so on
 ```
+
+The last page exists because `krita` accepts only listed methods, so the agent needs the list. It is generated from Krita's own API file.
 
 **A card for every brush.** Each card has one or two sentences (what it looks like, what it suits, what to avoid) and one picture. The picture shows the same brush under different settings, always in the same layout: light, medium and firm pressure, three sizes, low and full opacity, tilt, and a filled patch. A script paints every picture through `draw`, so an agent can get the same result. An agent looks at each picture and writes the text.
 
@@ -180,7 +182,7 @@ krita(doc="study.kra", agent="lead", calls=[
     {"on": "layer:left/shade", "do": "setBlendingMode", "args": ["multiply"]},
     {"on": "layer:left/shade", "do": "setOpacity", "args": [180]}])
 ```
-Calls Krita's own Python API for everything else: layer order, opacity, blend mode, masks, selections, filters, vector shapes, text and sound. A later call can use an earlier result as `"$0"`. The core accepts only methods listed in `krita-api.md`, so this is not a way to run code. It refuses window and application methods and paths outside the drawing folder. Returns each result.
+Calls Krita's own Python API for everything else: layer order, opacity, blend mode, masks, selections, filters, vector shapes, text and sound. A later call can use an earlier result as `"$0"`. The core accepts only methods listed in `krita-methods.md`, so this is not a way to run code. It refuses window and application methods and paths outside the drawing folder. Returns each result.
 
 ## Making your own brush
 
@@ -193,7 +195,7 @@ An agent can start from three things: any existing brush (`base`), pictures (`ti
 
 The agent compares the sheet with its reference, changes one or two settings, and calls `make_brush` again with the same name. Drawings keep the exact version they were painted with, so a new version does not change old strokes.
 
-We add no automatic hand wobble. In the pencil prototype, many light strokes placed on purpose looked better than one line with random wobble. `pencil.md` shows this as an example.
+We add no automatic hand wobble. In the pencil prototype, many light strokes placed on purpose looked better than one line with random wobble. `make-a-brush.md` shows this as an example.
 
 ## Several agents at once
 
