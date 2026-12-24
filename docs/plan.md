@@ -126,7 +126,7 @@ open         doc="images/photo.png"                start a drawing from it
 ```
 `order` counts strokes across the whole file, so a layer shared by two sections can be repainted in the right order.
 
-`seed` is the stroke's random number. `curve` is the version of the curve rule, so a later change to that rule does not alter old drawings. Each brush version is stored once, on its own, because one can take about 370 KB.
+`seed` is the stroke's random number. `curve` is the version of the curve rule, so a later change to that rule does not alter old drawings. Each brush version is stored once, on its own, because one can take about 370 KB. Every call marks the drawing as changed, so Krita's own autosave includes the strokes.
 
 **Corrections.** To replace stroke 1, the core paints the stored list again on an empty hidden copy, with the new stroke in place. The other strokes come out the same, because their random numbers are stored. If step 1 shows that repainting a full layer is slow, the core repaints only the strokes that touch the changed area.
 
@@ -352,7 +352,9 @@ Only frames where something changes are painted. Each frame is a separate reques
 
 ## Build steps
 
-1. **Prove the core.** Install CMake and Ninja, fetch Krita's source, build only our library, and load it in the installed Krita, in a scratch file. Five tests must pass before anything else is built:
+`execution.md` splits these steps into pieces of work, with the code layout, tests, limits and open questions.
+
+1. **Prove the core.** Install CMake and Ninja, fetch Krita's source, build only our library, and load it in a separate test Krita, not in yours. Five tests must pass before anything else is built:
    - One curved stroke with changing pressure and tilt.
    - An agent's stroke arrives while you hold the pen down. Krita must not freeze, and Ctrl+Z must take back the right thing.
    - The same 50 pencil strokes painted twice are identical, pixel for pixel.
@@ -378,6 +380,8 @@ These are possible later without changing the tools, because sections are stored
 - **Reacting in the middle of a stroke:** a stroke that continues over several calls.
 
 ## What can go wrong
+
+**A bug in the C++ library crashes the whole Krita it runs in.** We build and test in a separate Krita. After a crash, the library stays off at the next start until someone turns it on again.
 
 **The C++ library may not build or load.** Nothing has been compiled yet, and it uses internal Krita code that can change with each version. We checked that the installed 5.3.5 contains the functions we need, but not that we can call them. That is why it is step 1. If our library was built with slightly different settings than Krita, it could damage memory without any error, so step 1 first compares the sizes of the shared data types. The library refuses to load in any other Krita version. If it fails, we build our own copy of Krita 5.3 from the same source, with the library included. That is a longer build, and agents would draw in that copy. If that fails too, Python can still paint, but without tilt, speed or positions finer than one pixel. I would stop and ask you before accepting that.
 

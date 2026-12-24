@@ -1,0 +1,161 @@
+# Execution plan
+
+How `plan.md` gets built: what the code looks like, in which order it is written, how each piece is tested, and what is still open. Nothing here has started.
+
+## Open questions
+
+Each has a default. The build uses the default until Oscar answers.
+
+- **Q1. Do agents work in your Krita window, or in their own Krita?** A bug in our C++ library crashes the Krita it runs in, with your unsaved work. In your window, you and the agents can draw in the same file. In their own Krita, a crash cannot touch your work, but you see the drawing only when you open the file. *Default:* a separate Krita while we build, your window once step 5 has passed.
+- **Q2. May agents save a drawing without being asked?** *Default:* yes for files they created. For files you made, only when you ask. The previous version is always kept.
+- **Q3. When does the old Krita server go away?** Another session still draws with it. Both can be installed at the same time, because they use different names and connections. *Default:* it stays until step 5 has passed, and is switched off only after you agree.
+- **Q4. What do the five art studies copy, and how many rounds do they get?** *Default:* Codex generates the five references, you can replace any of them, and each study gets at most three rounds of fixes before you judge it.
+- **Q5. Does the code go on GitHub?** *Default:* no, it stays on this Mac.
+
+## What was checked on this Mac (24 December 2026)
+
+- Krita is 5.3.5, and the source tag `v6.0.5` builds exactly that version. It uses C++17.
+- Krita's own Python is 3.13 with PyQt5, but without NumPy or Pillow. So the plugin does no heavy picture work; the server does.
+- CMake and Ninja are missing. `uv`, Homebrew and Apple's compiler are installed.
+- Krita autosaves an unsaved drawing, every 420 seconds with the current settings. `Document.setAnnotation` does not mark a drawing as changed, so the plugin must do that itself.
+- Krita decides that it is "already running" from the home folder, and `--resource-location` gives it other plugins and brushes. A second, separate Krita therefore looks possible. Not tried.
+- The old plugin is called `kritamcp` and is linked into Krita's plugin folder.
+
+## The code
+
+```
+krita-mcp/
+  common/            MIT   no Krita needed, used by the server and the plugin
+    geometry.py            curves, SVG paths, move, turn, scale, corners, bend
+    strokes.py             the stored form: read, write, check, upgrade old versions
+  server/            MIT   started by Claude Code or Codex, one per session
+    main.py                the 11 tools and their descriptions
+    link.py                the connection to Krita; opens Krita if needed
+    pictures.py            grid, side by side, colours, crop, clear, mask, adjust
+    video.py               frames to MP4 or GIF
+  plugin/            GPL   inside Krita
+    krita_core/
+      listen.py            socket, one thread per session
+      jobs.py              the request list and the timer
+      drawing.py           draw, edit, strokes, undo
+      store.py             sections and strokes inside the .kra
+      krita_calls.py       the allowed list of Krita functions
+      loader.py            checks versions, loads the C++ library
+    lib/                   paint.cpp, snapshot.cpp, frame.cpp, brush.cpp, CMakeLists.txt
+  skill/                   the pages and brush cards
+  tests/                   fast tests without Krita, and tests in the test Krita
+  install.sh               links the plugin and registers the server; --remove undoes it
+```
+
+`geometry.py` is shared so that `draw`, `edit` and `animate` move points with the same code. The plugin is called `krita_core` so that it cannot be confused with the old `kritamcp`.
+
+## How one request travels
+
+- **Message:** one line of JSON each way. A request has `id`, `tool` and `args`. The `id` is new for every call.
+- **A request is in one of six states:** waiting, painting, ready, placed, failed, or cancelled. "Ready" means painted, but you are still drawing. Only "placed" changes the drawing.
+- **The layer changed while painting:** the request goes back to painting on the new pixels, at most three times, then it fails with a clear message.
+- **A long call:** after 45 seconds the server answers `{"status": "painting", "id": ...}` so that the agent's program does not give up. The next call can ask for that `id`.
+- **The same call sent twice:** the plugin remembers the last 200 ids. A repeated id returns the first result and paints nothing.
+- **The agent's session ends:** a waiting request is cancelled. One that is painting is finished and placed.
+- **Krita shows a dialog or is busy:** the request waits up to 45 seconds, then the agent is told what Krita is waiting for.
+
+## Limits and defaults
+
+Proposals, to be corrected by measurements in steps 1 and 2:
+
+- 500 strokes per call, 2,000 points per stroke, images up to 8,192 pixels per side
+- pictures returned by `view`: at most 1,568 pixels on the long side
+- undo: 20 calls or 500 MB per drawing, whichever comes first
+- new drawings: RGB, 8 bits per channel, sRGB. Colors in calls are sRGB and are converted for other drawings. Step 3 compares one wash in 16 bits, because soft gradients can show bands in 8 bits.
+- stored strokes: one compressed entry per section, so a change to one section does not rewrite the others
+
+## Safety
+
+- **Building happens in the test Krita only.** Your Krita gets the plugin once step 5 has passed.
+- **Crash guard.** The loader writes a small file before it calls the C++ library for the first time and removes it when Krita closes normally. If the file is still there at the next start, the library stays off and the agent is told why.
+- **Autosave.** Every placed call marks the drawing as changed, so Krita's own autosave covers it. There is no second recovery copy.
+- **Log.** Every call is written to `logs/`, one line each, without image data. It is used for bug reports and for the "full list of calls" in step 7.
+
+## Tests
+
+- **Fast tests, no Krita, seconds:** geometry, stored form, argument checks, pictures. The server is tested against a stand-in for the plugin.
+- **Tests in the test Krita, about a minute each:** each tool, once for success and once for its most likely mistake. They compare pixels.
+- **By hand:** drawing while an agent paints, and judging the art.
+
+A piece is done when its tests pass, a second agent has tried to break it, and it is committed.
+
+## Work in order
+
+**Step 0. Workshop**
+- 0.1 Test Krita with its own home folder, plugins and brushes. *Done when* it runs beside yours and none of your settings files change.
+- 0.2 Install CMake and Ninja. Get the Krita source, and the Boost and KI18n headers.
+- 0.3 Folders, test runner, and an empty plugin that answers "hello" in the test Krita.
+
+**Step 1. Prove the core** (needs 0)
+- 1.1 Hand-written headers and an empty library that loads. *Done when* the sizes of the shared data types match Krita's.
+- 1.2 One stroke with pressure and tilt on a hidden copy.
+- 1.3 Place it as one step for Ctrl+Z.
+- 1.4 A stroke arrives while a pen or mouse button is down. *Done when* Krita stays responsive and Ctrl+Z is right.
+- 1.5 The same 50 pencil strokes twice. *Done when* the pixels are identical.
+- 1.6 A stroke on frame 12 while frame 0 is shown.
+- 1.7 Time 300 strokes on 2400 x 1600 pixels.
+- **Gate 1:** all pass, or we stop and talk before going on.
+
+**Step 2. Draw and look** (needs gate 1; the first three can be written at the same time)
+- 2.1 `geometry.py` and `strokes.py`
+- 2.2 Server with all tool descriptions, against the stand-in
+- 2.3 `pictures.py`: grid, side by side, colours, image edits
+- 2.4 Socket, request list, states and repeated calls
+- 2.5 `open` and `save`, then autosave with our strokes in it
+- 2.6 `draw`, `strokes`, `undo`
+- 2.7 `view`
+- 2.8 `edit`, images, groups and SVG files
+- 2.9 `krita` and its allowed list
+- 2.10 Compare the hidden copy with the real layer for smudge brushes, masks and brushes that read other layers
+- *You see:* the demo of step 2 in `plan.md`.
+
+**Step 3. Test the art early** (needs 2)
+- 3.1 Five references
+- 3.2 Five studies by an agent that uses only our tools
+- 3.3 At most three rounds of fixes, in the tools or in notes for the skill
+- **Gate 2:** you judge the five studies.
+
+**Step 4. Brushes** (needs gate 2)
+- 4.1 `core_brush`, checked against five very different brushes
+- 4.2 `brushes` and `make_brush`
+- 4.3 Cards for the 146 active brushes: a script paints them, an agent writes the text, a second agent checks a sample
+- 4.4 The weakest study painted again
+
+**Step 5. Several agents** (needs 2)
+- 5.1 Two agents in one drawing, a third in another
+- 5.2 Claude Code and Codex in the same drawing
+- 5.3 A subagent is stopped halfway and the parent continues
+- 5.4 One hour of mixed calls without a crash, a lost stroke or growing memory
+- **Gate 3:** the plugin may go into your own Krita (Q1).
+
+**Step 6. Animation** (needs 2, can run beside 4 and 5)
+- 6.1 Poses, bend and parent, first as numbers in fast tests
+- 6.2 Painting frames, swaps, and frame-by-frame drawing
+- 6.3 Export to MP4 and GIF
+- 6.4 Two clips, judged by you
+
+**Step 7. Skill and final check** (needs 3 to 6)
+- 7.1 The skill pages, from notes taken since step 3
+- 7.2 `install.sh`, tried on a clean test Krita
+- 7.3 A fresh agent with your target picture and clip
+- 7.4 Switch off the old server, after you agree (Q3)
+
+## What is needed from Oscar
+
+- To start: the word "start". It covers step 0 and step 1, including installing CMake and Ninja and downloading the Krita source.
+- At 1.4: a minute of drawing while an agent paints.
+- At gate 2 and 6.4: judging the pictures and clips.
+- Before gate 3: closing and opening your Krita once.
+- At 7.3: one target picture and one target clip.
+
+## When to stop and ask
+
+- A gate fails.
+- A fix would change a tool, or what is stored in the drawing.
+- Something would touch your own Krita, your drawings or the old server.
+- The same problem is not solved after three tries.

@@ -4,7 +4,7 @@ We compile only our own small library, against the headers of the matching Krita
 
 ## Target
 - Krita 5.3.5 for macOS (Qt 5.15.7, KDE Frameworks 5.101, library version 20).
-- Source: `release/6.0.5` in <https://invent.kde.org/graphics/krita>. It builds 5.3.x by default and 6.0.x with `BUILD_WITH_QT6`. The branch now says 5.3.5.1. The tag `v6.0.5` should match the installed 5.3.5, and step 1 checks this.
+- Source: `release/6.0.5` in <https://invent.kde.org/graphics/krita>. It builds 5.3.x by default and 6.0.x with `BUILD_WITH_QT6`. The branch now says 5.3.5.1. The tag `v6.0.5` builds 5.3.5, the installed version.
 
 ## Once
 1. Install CMake and Ninja.
@@ -16,7 +16,7 @@ We compile only our own small library, against the headers of the matching Krita
 ## Every change
 1. Compile the core.
 2. Sign it locally and place it beside the Python loader, in the user's Krita folder. Nothing goes inside `krita.app`.
-3. Restart Krita, only after asking the user.
+3. Restart the test Krita. It has its own home folder, plugins and brushes. The user's own Krita is restarted only after asking.
 4. The loader compares versions, opens the core and draws a test stroke in a scratch file.
 
 ## After a Krita update

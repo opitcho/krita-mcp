@@ -5,6 +5,7 @@ An MCP server, a Krita plugin and a skill that let several AI agents draw, make 
 **Status:** planning. No code yet.
 
 - [docs/plan.md](docs/plan.md): the parts, all the tools with examples, and the build steps
+- [docs/execution.md](docs/execution.md): the order of work, code layout, tests and open questions
 - [docs/building.md](docs/building.md): how the C++ library will be compiled
 
 ## Licence
