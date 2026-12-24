@@ -6,7 +6,7 @@ A tool is an action an agent can call, such as `draw` or `view`. A brush is not 
 
 ## The three parts
 
-**The server** (Python, MIT) is what Claude Code or Codex starts. It exposes the 12 tools below, checks arguments, prepares pictures (grid lines, brush images), and passes the work to Krita. It opens Krita if it is closed. It only reads and writes files in `/Users/oscar/programming/drawing`.
+**The server** (Python, MIT) is what Claude Code or Codex starts. It exposes the 11 tools below, checks arguments, prepares pictures (grid lines, brush images), and passes the work to Krita. It opens Krita if it is closed. It only reads and writes files in `/Users/oscar/programming/drawing`.
 
 **The core** (GPL) is the plugin inside Krita, and the only part that changes a drawing. It has two pieces:
 - A Python plugin receives requests, checks who owns a layer, stores the strokes, and calls Krita's Python API. It listens on a socket file that only your macOS user can open, so there is no open port. It handles one request at a time, in order of arrival, so agents need no locks between them.
@@ -55,8 +55,10 @@ The server serves these files to Claude Code. For Codex, we copy the same folder
 ```python
 open(doc="study.kra", width=2400, height=1600)
 
-# 1. Place a reference picture and look at it with numbered lines every 100 pixels.
-place(doc="study.kra", layer="reference", image="sketch.png", agent="lead")
+# 1. Put a reference picture on a layer, and look at it with numbered lines every 100 pixels.
+krita(doc="study.kra", agent="lead", calls=[
+    {"on": "doc", "do": "createFileLayer", "args": ["reference", "sketch.png", "None"]},
+    {"on": "layer:/", "do": "addChildNode", "args": ["$0", null]}])
 view(doc="study.kra", layers=["reference"], area=[400, 200, 800, 600], grid=100)
 
 # 2. Make a brush. The answer is a test sheet: light, medium and firm strokes, tilt, hatching.
@@ -89,6 +91,8 @@ draw(doc="study.kra", layer="left/edge", agent="lead", replace=[1], brush={"name
 Step 6 makes corrections possible. To replace stroke 1, the core clears the layer and repaints its stored list with the new stroke in place. If you painted on that layer by hand, or a filter changed it, its pixels no longer match the stored list. The core then refuses to repaint, so that work is not lost.
 
 ## The tools
+
+**The rule:** a tool exists only when the `krita` tool cannot already do the job. `krita` calls functions Krita offers to plugins: layer order and opacity, masks, selections, filters, text, shapes, placing a picture. The other ten add what is missing there: real pen strokes, stored strokes, undo per layer, pictures with a grid or reference, brush making, movement, ownership, and safe opening and saving.
 
 ### Files
 
@@ -131,12 +135,6 @@ undo(doc="study.kra", layer="left/edge", agent="lead")
 ```
 Takes back the last calls that changed the pixels of this layer. It restores the snapshot, so the work of other agents stays. Krita's own undo has one history per file, which would take back whatever came last from anyone. We keep the last 20 calls per layer until Krita closes.
 
-```python
-place(doc, layer, image, agent, area=None, clear_white=False)
-place(doc="study.kra", layer="reference", image="sketch.png", agent="lead", area=[0, 0, 2400, 1600])
-```
-Puts a picture on a layer: a reference, a generated image or a texture. `clear_white` makes white transparent, which suits pencil and watercolour on white paper. To split a picture into parts, select an area with `krita` and copy it to a new layer. Returns the area it covers.
-
 ### See
 
 ```python
@@ -171,7 +169,7 @@ animate(doc="study.kra", agent="lead",
 ```
 Turns a drawing into frames. A part is a set of layers that move together. A pose says where it ends up, with `turn` in degrees, `move` in pixels and `scale`, starting at frame `at` and taking `take` frames. `bend` makes the movement grow from the first point to the second, so the part bends instead of turning as a stiff piece. A swap shows one layer in place of another for some frames. Returns a strip of the new frames.
 
-### Organise
+### Work together
 
 ```python
 claim(doc, layer, agent, take_from=None)
@@ -179,13 +177,15 @@ claim(doc="study.kra", layer="left", agent="lead", take_from="left-artist")
 ```
 Makes `agent` the owner of a layer, or of a folder and everything in it. If it already has an owner, `take_from` must name that owner. `agent=None` releases it. Returns the owner.
 
+### Krita's own functions
+
 ```python
 krita(doc, agent, calls)
 krita(doc="study.kra", agent="lead", calls=[
     {"on": "layer:left/shade", "do": "setBlendingMode", "args": ["multiply"]},
     {"on": "layer:left/shade", "do": "setOpacity", "args": [180]}])
 ```
-Calls Krita's own Python API for everything else: layer order, opacity, blend mode, masks, selections, filters, vector shapes, text and sound. A later call can use an earlier result as `"$0"`. The core accepts only methods listed in `krita-methods.md`, so this is not a way to run code. It refuses window and application methods and paths outside the drawing folder. Returns each result.
+Calls functions from Krita's Python API by name: layer order, opacity, blend mode, masks, selections, filters, vector shapes, text, sound, and placing pictures. `krita-methods.md` in the skill lists them, with short examples such as placing a reference or making white transparent. A later call can use an earlier result as `"$0"`. The core accepts only methods listed in `krita-methods.md`, so this is not a way to run code. It refuses window and application methods and paths outside the drawing folder. Returns each result.
 
 ## Making your own brush
 
@@ -220,7 +220,7 @@ Only frames where something changes are painted. Each frame is a separate reques
 ## Build steps
 
 1. **Prove the C++ library.** Install CMake and Ninja, fetch Krita's source and matching Qt headers, build only our library, and load it in the installed Krita. *You see:* one curved stroke with changing pressure and tilt, next to the same stroke made with Python's `paintLine`, which has no tilt.
-2. **Draw and look.** Build the socket, `open`, `save`, `draw`, `place`, `strokes`, `undo`, `view` and `krita`. *You see:* an agent paints a named group, looks at it, and changes one stroke.
+2. **Draw and look.** Build the socket, `open`, `save`, `draw`, `strokes`, `undo`, `view` and `krita`. *You see:* an agent paints a named group, looks at it, and changes one stroke.
 3. **Brushes.** Build `brushes` and `make_brush`. *You see:* the full example above, a picture card for every installed brush, and a brush made from a generated picture in your own brush list.
 4. **Several agents.** Build `claim` and the owner checks. *You see:* two agents painting one file and a third painting another, a refused call, and a takeover.
 5. **Animation.** Build `animate` and video export. *You see:* one clip made with poses and one drawn frame by frame.
