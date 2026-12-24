@@ -34,6 +34,7 @@ Two parts, in a new folder: `/Users/oscar/programming/krita-mcp`. The MCP server
 
 **The skill, read only when needed**
 - A short guide first, then one page per topic, with brush pictures and the exact call behind each one.
+- Tools only do what they are told. Know-how, such as how a real pencil reacts to pressure, lives here as worked examples.
 - It covers choosing between redrawing and using a generated image directly.
 - Delivered through MCP, with an ordinary skill folder and `help` as fallbacks. Codex support is unchecked.
 
