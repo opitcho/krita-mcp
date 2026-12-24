@@ -1,0 +1,77 @@
+# Plan: an MCP server and a C++ Krita plugin
+
+Two parts, in a new folder: `/Users/oscar/programming/krita-mcp`. GPL. Nothing is built, installed or downloaded until you say start.
+
+- **The MCP server** is what agents talk to. It checks requests, prepares strokes and teaches agents through a skill.
+- **The Krita plugin** does the work inside Krita. Its core is C++, because Python cannot send a full pen stroke.
+- They talk through a private connection that only your account can open.
+
+## What makes the combination good
+- **The agent decides, the tools execute.** Agents choose what to draw and judge the result. The tools make it precise and repeatable.
+- **Expressive but small:** few tools with wide reach, and details read only when needed.
+- **See, then correct:** every change can be looked at straight away, beside a reference if there is one.
+- **Everything stays editable:** named strokes, separate layers and settings that can be changed later.
+- **Each part does what it is best at:** the server prepares and checks, and Krita paints.
+
+## Part 1: the MCP server (Python)
+**Nine tools, always visible**
+- `status`, `files`, `layers`: check Krita, open and save, create and take over layers
+- `paint`, `wash`, `undo`: strokes, colour, and removing the last batch on a layer
+- `look`: a picture of the page or an area, with an optional numbered grid for exact positions
+- `apply`: every other operation, by name
+- `help`: skill pages and a live search of every brush, for any app
+
+**Behind `apply`, so the list stays short**
+- **Brushes:** create, copy, change and test, with every setting Krita has. From pictures, from an existing brush, or from scratch.
+- **Images:** masks, moving, filters, vector shapes, palettes, white to transparent, and cutting a part onto its own layer
+- **Animation:** parts with a pivot, bending, poses and timing, swapped details, springs and breathing, sound, GIF and video
+
+**How drawing works**
+- The agent places the strokes, each with its own pressure and a short group name, so it can be found and changed later.
+- The hand engine turns the points into a natural pen movement. It adds only small variations and can be turned off.
+- `broken`, `overlapping` and `open` are starting styles that any stroke can change.
+- A simple list of strokes is kept, so a drawing can be checked, replayed or animated.
+
+**The skill, read only when needed**
+- A short guide first, then one page per topic, with brush pictures and the exact call behind each one.
+- It covers choosing between redrawing and using a generated image directly.
+- Delivered through MCP, with an ordinary skill folder and `help` as fallbacks. Codex support is unchecked.
+
+## Part 2: the Krita plugin
+- **C++ core:** full strokes with exact position, pressure, tilt and speed, plus their undo and animation frames.
+- **Small Python loader:** Krita loads it the normal way. It opens the C++ core and handles files, layers and export.
+- **Nothing goes inside the Krita app.** If the core doesn't match your Krita version, it stays off and Krita still starts.
+- **Paper grain:** Krita's own texture settings first. If they can't match a reference, the C++ core draws the grain.
+- **Checked on your Mac:** Krita 5.3.5 exposes the stroke functions we need and allows unsigned plugins.
+- **Main risk:** it must be built to match your exact Krita, and rebuilt after each Krita update.
+
+## Several agents at once
+- Creating a layer returns a key. Only that key can change the layer, and anyone can look.
+- Any agent can take a layer over as a separate step, including layers you made. The paint stays.
+- Every call names its file and layer and carries its own brush, so agents can share a file or use different ones.
+
+## Safety
+- Files only in folders you approve, with a backup before overwriting.
+- Agents can't run code or Krita menu commands, or close and flatten files.
+- Krita's dialogs stay off, requests have size limits, and timed-out calls are cancelled.
+- A C++ mistake can crash Krita, so we test on copies and save before risky steps.
+
+## Build order
+1. **Can we build it?** One pencil stroke with changing pressure and tilt, drawn by the C++ core. If it fails, I stop and tell you.
+2. **Prove the quality, through the MCP:** `paint`, `look`, the hand engine and one natural brush. A fresh agent, with only our tools, copies a reference in several line styles and then draws something new in the same style. **You accept the result before the rest is built.**
+3. **Safe core:** `status`, `files`, `layers`, keys, `undo` and the private connection.
+4. **Washes, the skill and brush sheets.**
+5. **Everything behind `apply`,** including a short character animation.
+6. **Real test:** three agents on two files, one shared scene, a takeover, and saving while others paint. After that, retire the old bridge.
+
+## What we know so far
+- A natural pencil look and simple character movement work in script previews. Neither has been made in Krita or through the MCP yet.
+- If the C++ core can't be built, the fallback is Python only: whole-pixel points, no tilt, and strokes made of short pieces.
+
+## Questions for you (I'll use the default unless you change it)
+- Do you have a stylus or tablet, so the hand can learn from your real strokes? Default: no.
+- What did you mean by "except anthropic license"? Default: nothing under an Anthropic licence is copied in.
+
+## When you say start
+- I'll install CMake and Ninja, download Krita's source and matching Qt files into the new folder, and begin step 1.
+- I'll ask before restarting Krita, because other sessions may have unsaved work.
