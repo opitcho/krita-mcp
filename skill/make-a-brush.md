@@ -14,12 +14,20 @@ make_brush(name="soft graphite", base="c) Pencil-3 Large 4B", texture="images/gr
 | `name` | The name of the new brush. The same name again makes a new version. Installed brushes cannot be overwritten |
 | `base` | Any existing brush. It decides the engine, and so which settings exist. See [brushes/index.md](brushes/index.md) |
 | `tip` | The shape that is stamped along the stroke: one picture, or a list of versions of the same mark |
+| `tip_is` | What the tip picture means. Needed with every `tip`. `"ink"`: dark parts paint, white does not. `"height"`: black does not paint, white is the highest ridge |
 | `texture` | The paper or grain that shows through the stroke |
 | `settings` | Everything else. See [brush-settings.md](brush-settings.md) |
 
-**Pictures.** The server turns them to greyscale. Dark means paint. It blends the opposite edges of a texture so that it repeats without a seam. A picture can be generated, or cropped from a scan or photo.
+**Pictures.** The server turns them to greyscale. In a texture, dark means paint. It blends the opposite edges of a texture so that it repeats without a seam. A picture can be generated, or cropped from a scan or photo.
 
 **Several tips.** With one tip, the same mark repeats along the stroke. With a list, Krita chooses the next one by `tip_order`: `random`, `in turn`, by `pressure` or by `direction`.
+
+**What was measured with several tips:**
+
+- Krita scales tips by their width. Tips of different widths jump in size within one stroke, so all pictures are cropped to the same box.
+- With `tip_order: "pressure"`, the change from one tip to the next shows as a step across the stroke. Pressure that falls steadily gives one step for each tip. Pressure that goes up and down gives a woven pattern.
+- The tip's left-to-right axis follows the stroke with `angle_by_direction: "0,0; 1,1"`.
+- A tip is stamped again and again. Its details along the stroke are smeared into lines, and only the differences across it stay visible. Lumps, folds and swirls cannot come from a tip.
 
 ## What comes back
 
@@ -42,12 +50,14 @@ A drawing keeps the version it was painted with. A new version does not change o
 
 ```python
 make_brush(name="loaded oil", base="i) Wet Paint",
-           tip=["images/ridge-1.png", "images/ridge-2.png", "images/ridge-3.png"],
+           tip=["images/ridge-1.png", "images/ridge-2.png", "images/ridge-3.png"], tip_is="height",
            settings={"relief": 0.8, "over_thick": "add", "relief_by_pressure": "0,0.2; 1,1",
                      "opacity_by_distance": "0,1; 0.7,0.8; 1,0", "angle_by_direction": "0,0; 1,1"})
 ```
 
-This example comes from the plan. It has not been painted yet.
+A brush like this one was painted: it shows ridges, and the paint runs out along the stroke. Small strokes look like corduroy, and strokes cover each other instead of mixing wet.
+
+**Limits of Krita's engines:** MyPaint brushes take only `size`, `opacity` and raw MyPaint settings. Smudge brushes leave nothing when the stroke is a single dot. No engine turned yellow and blue into green.
 
 ## To be written from experience
 
