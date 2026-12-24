@@ -111,7 +111,8 @@ QStringList closestTo(const QString &wanted, const QStringList &names)
     }
     std::sort(ranked.begin(), ranked.end());
     QStringList out;
-    for (int i = 0; i < qMin(3, ranked.size()); ++i) out << ranked[i].second;
+    for (int i = 0; i < ranked.size() && out.size() < 3; ++i)
+        if (!out.contains(ranked[i].second)) out << ranked[i].second;
     return out;
 }
 
@@ -260,7 +261,7 @@ QVariant kritaValue(const QString &name, const QJsonValue &v, const QVariant &ol
     if (name == "HairyInk/inkAmount") numberIn(name, v, 2, 100000);
     if (name == "KisPrecisionOption/precisionLevel") numberIn(name, v, 1, 5);
     if (name.endsWith("Value")) numberIn(name, v, 0, 10);
-    if (name.endsWith("json")) check(QJsonDocument::fromJson(v.toString().toUtf8()).isObject(), name + " must be a JSON object");
+    if (name.endsWith("json")) check(QJsonDocument::fromJson(v.toString().toUtf8()).object()["settings"].isObject(), name + " must be a MyPaint brush: a JSON object with \"settings\"");
     if (name.endsWith("brush_definition")) {
         QDomDocument doc;
         check(doc.setContent(v.toString()) && KisBrush::fromXMLLoadResult(doc.documentElement(), resourcesInKrita()).resource(),
@@ -662,6 +663,8 @@ QJsonObject makeBrush(const QJsonObject &in)
     check(!name.isEmpty() && name.size() <= 80, "a brush needs a name of at most 80 characters");
     check(!name.contains('@') && !name.contains('/'), "the name cannot contain @ or /");
     const KisPaintOpPresetSP base = brushNamed(in["base"].toString());
+
+    check(in["settings"].isObject() || in["settings"].isNull() || in["settings"].isUndefined(), "settings must be an object of names and values");
 
     Change change;
     change.preset = base->clone().dynamicCast<KisPaintOpPreset>();
