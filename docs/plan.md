@@ -243,10 +243,12 @@ We add no automatic hand wobble. In the pencil prototype, many light strokes pla
 A parent draws one file with two subagents:
 
 1. The parent gives each subagent its layers in its instructions: "draw only in the folder `left`", "draw only in the folder `right`".
-2. Both call `draw` at the same time. The core paints one call, then the other. Every call names its own layer, brush and colour, so they cannot change each other's settings.
+2. Both call `draw` at the same time. The core finishes one call, then starts the other. Every call names its own layer, brush and colour, so they cannot change each other's settings.
 3. Either can `view` the whole drawing at any time, including the other's work.
 4. `undo` works on one layer, so it leaves the other folder alone.
 5. If a subagent stops, the parent reads its layers with `strokes` and continues, or gives them to another agent.
+
+**Each call that changes a layer is atomic.** All its strokes are painted, or none are: if something fails partway, the core puts the layer back as it was and returns the error. Two calls never mix, even on the same layer, and `view` never shows a half-painted call. One call is also one `undo` step. There are no locks, and an agent never has to reserve a layer.
 
 **The server does not check who draws where.** It cannot tell subagents apart, because they share one connection. Agents are trusted to keep to the layers they were given, and the skill says so. If one draws on the wrong layer, `undo` on that layer takes it back. Actions on the whole file, such as resizing it, are left to the parent.
 
