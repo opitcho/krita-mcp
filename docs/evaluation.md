@@ -4,7 +4,7 @@ Can agents draw well with these tools? We test it by reproducing pictures in ver
 
 ## A. Synthetic: reproduce a picture nobody knows
 
-Codex makes eight pictures from the detailed prompts in `evaluation-prompts.md`. No model has seen them before, so an agent has to look. The drawing agent sees the picture and gets only our tools. It never sees the prompt, and may not place the picture in the drawing.
+An image generator makes eight pictures from the detailed prompts in `evaluation-prompts.md`. No model has seen them before, so an agent has to look. The drawing agent sees the picture and gets only our tools. It never sees the prompt, and may not place the picture in the drawing.
 
 | Id | Picture | Style | What it tests |
 |---|---|---|---|
@@ -48,7 +48,7 @@ R1, R3 to R6 and R8 are public domain. R7 is CC BY, so we credit the artist. Pic
 |---|---|---|
 | B1 | Draw a scene from two sentences, without a reference | composing, not copying |
 | B2 | "Make the left tree smaller and the light warmer" in a finished drawing | changing one thing and leaving the rest alone |
-| B3 | Draw around a Codex image so that both look like one picture | mixing images and strokes |
+| B3 | Draw around a generated image so that both look like one picture | mixing images and strokes |
 | B4 | Two agents draw two halves of one picture | whether the halves match |
 | B5 | Continue a drawing that another agent left half done | names and stored strokes |
 | B6 | You and the agent take turns on one drawing, with the button | working with a person |
@@ -68,7 +68,7 @@ The measured numbers help to find problems. Oscar's two scores decide.
 
 ## How we avoid tuning to the test
 
-- **Four hidden pictures.** A separate agent writes four other prompts, with other subjects, and Codex makes the pictures: one oil, one drawing, one watercolour, one animation. The agents that build the tools and the skill do not see them until step 7.
+- **Four hidden pictures.** A separate agent writes four other prompts, with other subjects, and an image generator makes the pictures: one oil, one drawing, one watercolour, one animation. The agents that build the tools and the skill do not see them until step 7.
 - **A fix must help more than one picture.** A change that improves only one picture is not kept.
 - **Nothing in the tools or the skill names a test picture** or describes how to draw it.
 - **Everything is run again after a fix,** so an improvement in one style that harms another is noticed.

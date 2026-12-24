@@ -1,8 +1,8 @@
 # Prompts for the eight practice pictures
 
-Codex makes one picture from each prompt. The agent that draws gets only the picture, never the prompt. No prompt names an artist, a known work or a known place.
+An image generator makes one picture from each prompt. The agent that draws gets only the picture, never the prompt. No prompt names an artist, a known work or a known place.
 
-The pictures are saved in `/Users/oscar/programming/drawing/references/`. To make all eight at once, give Codex this:
+The pictures are saved in `/Users/oscar/programming/drawing/references/`. To make all eight at once, give this to an agent that can generate images:
 
 ```
 Read /Users/oscar/programming/krita-mcp/docs/evaluation-prompts.md. For each of the eight prompts, A1 to A8, generate one image with your image generation tool. Use each prompt word for word and do not shorten it. Do not draw the images with code. Save each one under the file name given at the end of its prompt. Then look at each image and check it against the list "Checking a picture before it is used" at the end of the file. If one fails, generate it again, at most three times, and keep all versions. At the end, list the files and what does not match its prompt.

@@ -6,7 +6,7 @@ A tool is an action an agent can call, such as `draw` or `view`. A brush is not 
 
 ## The three parts
 
-**The server** (Python, MIT) is what Codex or Claude Code starts. Codex is the main agent, because it can also generate images. Everything is built and tested with Codex first, then with Claude Code. It exposes the 11 tools below, checks arguments, prepares pictures (grid lines, brush images), and passes the work to Krita. It opens Krita if it is closed. It only reads and writes files in `/Users/oscar/programming/drawing`.
+**The server** (Python, MIT) is what your agent program starts. It works with any program that supports MCP, and uses only what MCP defines, nothing special for one program. It exposes the 11 tools below, checks arguments, prepares pictures (grid lines, brush images), and passes the work to Krita. It opens Krita if it is closed. It only reads and writes files in `/Users/oscar/programming/drawing`.
 
 **The core** (GPL) is the plugin inside Krita, and the only part that changes a drawing. It has two pieces:
 - A Python plugin receives requests, stores the strokes, and calls Krita's Python API. It listens on a socket file that only your macOS user can open, so there is no open port. It keeps requests in its own list and handles one at a time, in order of arrival, so agents need no locks between them. It never makes Krita wait: you can keep drawing while an agent's call is being painted.
@@ -62,7 +62,7 @@ Builds up slowly, blue shows through. Does not smear or pick up color.
 
 **The whole skill follows this rule.** A page states what exists, what it does and where to find more. It does not tell the agent how many pages to read or which choice to make.
 
-For Codex, `install.sh` links the folder into `~/.agents/skills`, where Codex looks for skills. For Claude Code, the server serves the same files, because Claude Code can read skills from an MCP server since version 2.1.331. Step 7 tests both.
+The skill is a plain folder in the open Agent Skills format (`SKILL.md` and linked pages), so any program that supports skills can use it. The server also offers the same pages as MCP resources, for programs that do not. The tool descriptions alone are enough to draw; the skill teaches how to draw well.
 
 ## One example from start to end
 
@@ -94,7 +94,7 @@ draw(doc="study.kra", layer="left/edge", replace=[1], brush={"name": "soft graph
 
 **Every section of a drawing has a name, and the names are how agents work together.** `draw` always needs one. A name says what the section is, such as `left/edge`, not who drew it or in what order. The parent hands out work by name ("draw `left`"), a correction points to a name ("make `left/edge` darker"), and an agent that continues later finds its way by reading the names. `open` lists them all, with the area each one covers.
 
-**Images.** Any picture can be an input: one that Codex generates, a photo, or a scan. Images are saved in `images/`, in the drawing folder, and the tools take the file name, such as `"images/leaf.png"`. The image itself never passes through the call, which keeps calls short. This lets an agent mix generated images and its own strokes freely:
+**Images.** Any picture can be an input: one made by an image generator, a photo, or a scan. The server does not generate images. The agent does that with whatever it has, and saves the file. Images are saved in `images/`, in the drawing folder, and the tools take the file name, such as `"images/leaf.png"`. The image itself never passes through the call, which keeps calls short. This lets an agent mix generated images and its own strokes freely:
 
 ```
 draw         {"image": "images/leaf.png", ...}     put it in a section, among the strokes
@@ -151,7 +151,7 @@ open         doc="images/photo.png"                start a drawing from it
 ### Files
 
 ```python
-open(doc=None, width=None, height=None, fps=24, session=None)
+open(doc=None, width=None, height=None, fps=24)
 open(doc="study.kra")
 ```
 Opens a file, or creates it if you give a size. Without `doc`, it lists the open files. Returns the size, frame rate, and every layer with its name, the area it covers and its stroke count.
@@ -274,7 +274,7 @@ Only `image` is required. The edits are done in this order, from top to bottom.
 - **Mixing it with what is there:** the image can sit in the same section as strokes, or in its own section and be grouped with others by `edit(what=[...], group=...)`. From then on they move, resize and animate as one.
 - **A drawing made of lines** can also come in as an SVG file: `{"svg": "images/leaf.svg", "at": [900, 420], "width": 300}`. Each line becomes a stroke, painted with the chosen brush, and can be edited like any other.
 - **Bringing an image in** means saving it in `images/`. The tools accept PNG, JPEG and WebP, and refuse files outside the drawing folder.
-- **Saving a result as a new image:** `save(path="images/part.png", layers=["plant/leaf"], area=[...])` exports a part of the drawing. Codex can then change that image, and the agent brings it back in.
+- **Saving a result as a new image:** `save(path="images/part.png", layers=["plant/leaf"], area=[...])` exports a part of the drawing. An image generator can then change it, and the agent brings it back in.
 - **Other changes:** any Krita filter can be used on the whole layer with `krita`, and the smudge and eraser brushes work on an image as on paint.
 
 The server does the cropping, clearing, masking and color changes. The core then places, resizes and turns the image on the hidden copy of the layer.
@@ -371,7 +371,7 @@ You draw as usual. Nothing is sent while you draw. When you want the agent to co
 
 ```
 ┌ Agent ──────────────────────────┐
-│ ● Codex · watching              │   watching · painting left/shade · not connected
+│ ● agent · waiting for you       │   waiting for you · painting left/shade · no agent
 │ [ make the shadow softer      ] │   an optional note
 │ [ Send to agent ]   [ Pause ]   │
 └─────────────────────────────────┘
@@ -379,14 +379,12 @@ You draw as usual. Nothing is sent while you draw. When you want the agent to co
 
 1. You draw a few strokes, on any layer, and press the button. The note is optional.
 2. The plugin compares the drawing with what the agent last saw. It sends the note, the names of the changed layers, the changed area, and a small picture of that area before and after.
-3. The agent wakes up, looks, and continues. Its strokes appear in your window as they are placed. The panel shows which section it is working on.
+3. The agent gets the message, looks, and continues. Its strokes appear in your window as they are placed. The panel shows which section it is working on.
 4. **Pause** stops the agent from placing anything until you press it again. What it is painting waits.
 
-**How the message reaches the agent.** An MCP server can send notifications, but MCP does not say that a notification must wake the agent, and programs mostly do not. So we use what each program offers for this:
+**How the message reaches the agent.** It works the same way for every agent, with an ordinary MCP tool call. When the agent has finished its part, it calls `view(doc, wait=True)`. The call stays open while you draw and answers when you press the button, with your note and the pictures. Programs limit how long a call may take, often to 60 seconds, so after 45 seconds the server answers "nothing yet" and the agent calls again. After ten minutes without the button, it answers "the user is still drawing, you can stop".
 
-- **Codex, the main agent.** It paints and also generates images, so one agent can do both. The button runs `codex queue --thread <session> --message "..." --resume`, an official command that puts a message in a running session, or resumes a closed one. The message is text only: the note, the sections and the area. The agent then calls `view(changes=True)` to see the pictures. The agent gives the server its session id once, when it opens the drawing: `open(doc, session=...)`. Codex puts that id in `CODEX_THREAD_ID`.
-- **Claude Code** has channels: an MCP server can push a message into a running session. They are a research preview, and our server needs a special start option. Without them, the agent leaves a small waiting command running in the background, which ends when you press the button and wakes it.
-- **Any other program:** the agent calls `view(doc, wait=True)`, which answers when you press the button. The message is kept until the agent asks.
+**If the agent has stopped,** MCP has no way to start it again. Nothing is lost: the plugin keeps your message, the panel says "no agent", and the agent gets the message with its first call after you tell it to continue. The server also sends MCP's standard notification that the drawing has changed (`notifications/resources/updated`). A program that reacts to it can wake its agent by itself.
 
 **Your strokes stay yours.** They are pixels on your layer, not stored strokes, so the agent can paint over or around them but does not repaint them. If you draw on an agent's section, the agent is told, and it adds to it instead of replacing single strokes. `view(changes=True)` shows what you changed since the agent last looked, at any time.
 

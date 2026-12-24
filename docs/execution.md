@@ -12,10 +12,10 @@ None at the moment.
 - **Q2, 24 December 2026.** Agents may save files they created without asking. They save Oscar's own files only when he asks. The previous version is always kept.
 - **Q3, 24 December 2026.** After step 5, the new server simply replaces the old one, in one restart of Krita.
 - **Q5, 24 December 2026.** The code is on GitHub, in the private repository `krita-mcp`. Commits are pushed there.
-- **Q4, 24 December 2026.** Agents reproduce two sets of eight pictures in the same styles: a synthetic set that Codex makes from detailed prompts, and a real set by known artists. They are scored apart, because a model may know the real works from memory. `evaluation.md` has the sets, tasks, scores, and rules against tuning to the test; `evaluation-prompts.md` has the prompts.
+- **Q4, 24 December 2026.** Agents reproduce two sets of eight pictures in the same styles: a synthetic set that an image generator makes from detailed prompts, and a real set by known artists. They are scored apart, because a model may know the real works from memory. `evaluation.md` has the sets, tasks, scores, and rules against tuning to the test; `evaluation-prompts.md` has the prompts.
 - **24 December 2026.** Brush-making is tested early, in step 3, and a brush can have several tips, relief, bristles and a limited amount of paint.
 
-- **24 December 2026.** Codex is the main agent, because it can generate images as well as paint. Tests and the evaluation run with Codex. Claude Code is the second program we support.
+- **24 December 2026.** The project works with any agent program and uses only the MCP standard. It has no code for a particular program. Tests run with at least two different programs.
 
 ## What was checked on this Mac (24 December 2026)
 
@@ -24,7 +24,7 @@ None at the moment.
 - CMake and Ninja are missing. `uv`, Homebrew and Apple's compiler are installed.
 - Krita autosaves an unsaved drawing, every 420 seconds with the current settings. `Document.setAnnotation` does not mark a drawing as changed, so the plugin must do that itself.
 - Krita decides that it is "already running" from the home folder, and `--resource-location` gives it other plugins and brushes. A second, separate Krita therefore looks possible. Not tried.
-- Codex is 0.180.0. It has `codex queue`, which puts a text message in a running session, and it stops a tool call after 60 seconds by default.
+- Agent programs limit how long a tool call may take. 60 seconds is a common default, so the server always answers within 45.
 - The old plugin is called `kritamcp` and is linked into Krita's plugin folder.
 
 ## The code
@@ -34,7 +34,7 @@ krita-mcp/
   common/            MIT   no Krita needed, used by the server and the plugin
     geometry.py            curves, SVG paths, move, turn, scale, corners, bend
     strokes.py             the stored form: read, write, check, upgrade old versions
-  server/            MIT   started by Claude Code or Codex, one per session
+  server/            MIT   started by the agent program, one per session
     main.py                the 11 tools and their descriptions
     link.py                the connection to Krita; opens Krita if needed
     pictures.py            grid, side by side, colours, crop, clear, mask, adjust
@@ -119,14 +119,14 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - 2.8 `edit`, images, groups and SVG files
 - 2.9 `krita` and its allowed list
 - 2.10 Compare the hidden copy with the real layer for smudge brushes, masks and brushes that read other layers
-- 2.11 The panel in Krita, `view(changes=True)`, and waking the agent: Codex with `codex queue`, Claude Code with channels or a waiting command, others with `view(wait=True)`. *Done when* you draw three strokes, press the button, and the agent continues from them.
+- 2.11 The panel in Krita, `view(changes=True)`, and `view(wait=True)`. *Done when* you draw three strokes, press the button, and the agent continues from them. It works in two different agent programs.
 - *You see:* the demo of step 2 in `plan.md`.
 
 **Step 3. Make brushes and test the art early** (needs 2, uses `evaluation.md`)
 - 3.1 `core_brush` with one tip, several tips, a texture, relief, and settings that follow pressure, distance, speed or direction. *Done when* five very different brushes are copied and changed correctly: a pencil, a thick-paint brush, a bristle brush, a watercolour brush and a stamp.
-- 3.2 `brushes` and `make_brush`. *Done when* a brush made from three Codex pictures shows no repeating pattern in a long stroke, and a loaded oil brush leaves ridges and runs out of paint.
+- 3.2 `brushes` and `make_brush`. *Done when* a brush made from three generated pictures shows no repeating pattern in a long stroke, and a loaded oil brush leaves ridges and runs out of paint.
 - 3.3 Two mixing tests: does the overlay setting blend two sections on separate layers, and does the pigment mode turn yellow and blue into green?
-- 3.4 Codex makes the eight pictures from `evaluation-prompts.md`, and each is checked. A separate agent writes the prompts for the four hidden ones.
+- 3.4 An image generator makes the eight pictures from `evaluation-prompts.md`, and each is checked. A separate agent writes the prompts for the four hidden ones.
 - 3.5 Fresh agents reproduce the synthetic set (A1 to A7) and the real set (R1 to R7), and do tasks B1 and B2.
 - 3.6 A1, A4 and A5 twice: once with the installed brushes only, once with brushes the agent makes itself.
 - 3.7 At most three rounds of fixes. Each fix must help more than one picture, and everything is run again.
@@ -139,7 +139,7 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 
 **Step 5. Several agents** (needs 2)
 - 5.1 Two agents in one drawing, a third in another
-- 5.2 Claude Code and Codex in the same drawing
+- 5.2 Two different agent programs in the same drawing
 - 5.3 A subagent is stopped halfway and the parent continues
 - 5.4 Evaluation tasks B4, B5 and B6. B6 is you and the agent taking turns with the button.
 - 5.5 One hour of mixed calls without a crash, a lost stroke or growing memory
