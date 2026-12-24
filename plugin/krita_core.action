@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later. Link this file into Krita's `actions` folder: it gives the default shortcut. -->
+<ActionCollection version="2" name="Scripts">
+  <Actions category="Scripts">
+    <text>Agents</text>
+    <Action name="krita_core_send">
+      <text>Send to agent</text>
+      <toolTip>Send your changes, and the note in the Agent panel, to the agent</toolTip>
+      <shortcut>Ctrl+Alt+Return</shortcut>
+      <isCheckable>false</isCheckable>
+    </Action>
+  </Actions>
+</ActionCollection>

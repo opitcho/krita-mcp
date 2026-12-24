@@ -15,7 +15,7 @@ else:
 
         def createActions(self, window):
             action = window.createAction("krita_core_send", "Send to agent", "tools/scripts")
-            action.setShortcut("Ctrl+Alt+Return")
+            # the shortcut, Ctrl+Alt+Return, comes from krita_core.action
             action.triggered.connect(lambda *_: panel.send_from_shortcut())
 
     Krita.instance().addExtension(KritaCore(Krita.instance()))

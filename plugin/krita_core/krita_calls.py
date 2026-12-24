@@ -21,7 +21,7 @@ from .errors import ToolError, nearest
 # "!" after the method: it changes the drawing. "?" after an argument: it can be left out.
 METHODS = """
 krita | filter | name:filter_name, settings:values? | a filter; settings that are left out keep their defaults
-krita | InfoObject | values:values? | settings, for createFillLayer
+krita | InfoObject | values:values? | settings for createFillLayer, such as {"color": "#ff0000"}
 krita | Selection | x:whole?, y:whole?, width:side?, height:side? | a selection of this area, or an empty one
 doc | width |  | width in pixels
 doc | height |  | height in pixels
@@ -538,6 +538,9 @@ def krita(session, doc, calls):
         context.results.append(result)
         answers.append(plain(result, doc))
     yield from nodes.idle(doc)
+    doc.waitForDone()                   # fill layers and transform masks are painted a little later
+    if any(call["do"].startswith("set") for call in calls[:len(answers)]):
+        doc.refreshProjection()         # Krita does not show a new opacity or blend mode by itself
     if before:
         yield from changes.absorb(doc, before)
     if failed:

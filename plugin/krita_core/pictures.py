@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Pictures of a drawing. Whatever is not on the screen now is made on a hidden copy of the file."""
 import math
+import os
 from fractions import Fraction
 
 from . import nodes, paths
@@ -65,6 +66,7 @@ def picture(doc, area, chosen=None, frame=None):
         if frame is not None:
             copy.setCurrentTime(frame)
         yield from nodes.idle(copy)
+        copy.waitForDone()              # layers that are painted a little later, such as fill layers
         copy.refreshProjection()
         return copy.projection(*area)
     finally:
@@ -80,6 +82,7 @@ def write_png(image, max_side, out=None):
         image = image.scaled(*size, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
     path = out or paths.temporary_png()
     if out:
+        os.makedirs(os.path.dirname(out), exist_ok=True)
         paths.keep_previous(out)
     if not image.save(path, "PNG"):
         raise ToolError(f"The picture could not be written to {path}.")

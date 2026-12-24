@@ -79,8 +79,10 @@ def missing(path, full):
 
 
 def load(full, path):
-    autosave = os.path.join(os.path.dirname(full), f".{os.path.basename(full)}-autosave.kra")
-    if os.path.isfile(autosave) and os.path.getmtime(autosave) > os.path.getmtime(full):
+    for hidden in ("", "."):                # a setting of Krita decides whether the name starts with a dot
+        autosave = os.path.join(os.path.dirname(full), f"{hidden}{os.path.basename(full)}-autosave.kra")
+        if not os.path.isfile(autosave) or os.path.getmtime(autosave) <= os.path.getmtime(full):
+            continue
         name = os.path.relpath(autosave, paths.folder())
         raise ToolError(f"Krita kept newer work on {path} that was never saved, in {name}. Open {name} and save it as "
                         f"{path} to continue from it, or let the user open {path} in Krita and choose.", [name])
