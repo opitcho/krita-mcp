@@ -97,6 +97,7 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - 0.1 Test Krita with its own home folder, plugins and brushes. *Done when* it runs beside yours and none of your settings files change.
 - 0.2 Install CMake and Ninja. Get the Krita source, and the Boost and KI18n headers.
 - 0.3 Folders, test runner, and an empty plugin that answers "hello" in the test Krita.
+- 0.4 Agree on the three formats that the parts share: the messages between server and plugin, the job given to the C++ library, and the stored strokes. *Done when* each has an example file and a test. After this, the lanes below can work without waiting for each other.
 
 **Step 1. Prove the core** (needs 0)
 - 1.1 Hand-written headers and an empty library that loads. *Done when* the sizes of the shared data types match Krita's.
@@ -156,6 +157,44 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - 7.2 `install.sh`, tried on a clean test Krita
 - 7.3 The four hidden pictures and task B3, by a fresh agent
 - 7.4 Your own target picture and clip
+
+## What can be done at the same time
+
+Four lanes, each with its own agent, its own folders in the repository, and its own test Krita if it needs one. One more agent puts the finished pieces together and runs all tests.
+
+| Lane | Folders |
+|---|---|
+| Core | `plugin/lib/` |
+| Plugin | `plugin/krita_core/` |
+| Server | `server/`, `common/` |
+| Art and skill | `skill/`, `tests/evaluation/`, `references/` |
+
+**Before gate 1.** Only the core lane depends on the risky part. The others can start right after 0.4:
+
+- **Core:** 1.1, then 1.2. After that, 1.3, 1.5, 1.6 and 1.7 at the same time. 1.4 follows 1.3.
+- **Plugin:** 2.4 (socket and request list), 2.5 (`open`, `save`), 2.7 (`view`), 2.9 (`krita`), 2.11 (the panel)
+- **Server:** 2.1 and 2.3 at the same time, 2.2, 6.1 (movement as numbers), 6.3 (video export)
+- **Art and skill:** 3.4 (test pictures and hidden prompts), the program that measures the scores, the frame of the skill
+
+If gate 1 fails, almost all of this is still useful, because every fallback needs the same server, plugin and pictures.
+
+**After gate 1:**
+
+- **Core and plugin together:** 2.6 (`draw`, `strokes`, `undo`). Almost everything after it needs it, so it comes first.
+- Then at the same time: 2.8 (`edit`, images), 2.10 (comparing the hidden copy), 3.1 and 3.2 (brushes), 3.3 (mixing tests), 6.2 (animation frames)
+- **3.5 and 3.6 (reproducing pictures):** one agent per picture, all at the same time, in several test Kritas. One Krita paints one call at a time, so more agents in the same Krita would only wait.
+- 5.1 to 5.3 (several agents), while the pictures are being made
+
+**After gate 2:**
+
+- **4.1 (brush cards):** the 146 brushes in batches, one agent per batch. This is the work that gains most from running in parallel.
+- 6.4 (clips), 5.5 (one hour of mixed calls) and 7.1 (skill pages) beside it
+
+**What cannot be done in parallel:** the three gates, 1.1 before 1.2, 2.6 before everything that paints, rounds of fixes in 3.7 (everything is run again after each), and the final check in step 7.
+
+**The longest chain,** which decides how long the whole project takes: 0.1, 0.3, 0.4, 1.1, 1.2, 1.3, 1.4, gate 1, 2.6, 3.1, 3.2, 3.5, 3.7, gate 2, 4.1, 7.1, 7.3.
+
+Several test Kritas at once depend on 0.1. If only one can run, the painting steps go one after another, and everything else stays parallel.
 
 ## What is needed from Oscar
 
