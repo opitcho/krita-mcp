@@ -65,14 +65,16 @@ def open_documents():
     found = {}
     for doc in Krita.instance().documents():
         if doc.fileName() and paths.is_inside(doc.fileName()):
-            found.setdefault(os.path.realpath(doc.fileName()), doc)
+            found.setdefault(paths.real(doc.fileName()), doc)
     return found
 
 
 def document(name):
     """The open drawing with this file name."""
+    if not isinstance(name, str) or "\0" in name:
+        raise ToolError("doc must be the file name of a drawing.")
     found = open_documents()
-    full = os.path.realpath(os.path.join(paths.folder(), str(name)))
+    full = paths.real(os.path.join(paths.folder(), name))
     if full not in found:
         names = [os.path.relpath(path, paths.folder()) for path in found]
         text = f"{name} is not open in Krita. " + (f"Open drawings: {', '.join(sorted(names))}." if names else "No drawing is open.")
@@ -81,7 +83,7 @@ def document(name):
 
 
 def path_of(doc):
-    return os.path.realpath(doc.fileName())
+    return paths.real(doc.fileName())
 
 
 def check_size(width, height):

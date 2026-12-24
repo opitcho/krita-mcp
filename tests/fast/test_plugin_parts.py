@@ -42,6 +42,12 @@ def test_escapes_are_refused(folder, tmp_path):
             paths.inside(bad, [".kra"])
 
 
+def test_upper_and_lower_case_are_one_file(folder):
+    (folder / "Study.kra").write_text("x")
+    if (folder / "study.kra").exists():
+        assert paths.inside("STUDY.kra", [".kra"]) == paths.inside("study.kra", [".kra"]) == str(folder / "Study.kra")
+
+
 def test_missing_file_names_the_closest(folder):
     (folder / "study.kra").write_text("x")
     with pytest.raises(ToolError) as err:
@@ -236,6 +242,13 @@ def test_a_message_goes_to_the_agent_that_worked_last(monkeypatch):
     assert changes.is_for("one", "p") and not changes.is_for("two", "p")
     changes.waiting.discard(("one", "p"))
     assert changes.is_for("two", "p")
+
+
+def test_notes_that_nobody_read_are_kept(monkeypatch):
+    monkeypatch.setattr(changes, "messages", {})
+    for note in ("one", "", "two"):
+        changes.send("p", note)
+    assert changes.messages == {"p": "one\ntwo"}
 
 
 def test_no_personal_paths_in_the_plugin():

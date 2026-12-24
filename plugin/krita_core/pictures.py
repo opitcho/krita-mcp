@@ -84,7 +84,7 @@ def write_png(image, max_side, out=None):
     if out:
         os.makedirs(os.path.dirname(out), exist_ok=True)
         paths.keep_previous(out)
-    if not image.save(path, "PNG"):
+    if not image.save(path, "PNG", 80):         # 80 compresses a little less and is much faster
         raise ToolError(f"The picture could not be written to {path}.")
     return path, scale
 

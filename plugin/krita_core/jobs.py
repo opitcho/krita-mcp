@@ -123,6 +123,8 @@ class Jobs:
 
     def next_request(self):
         """The oldest request that may start now."""
+        if not self.queue:
+            return None
         why = self.blocked()
         if why:
             for request in list(self.queue):

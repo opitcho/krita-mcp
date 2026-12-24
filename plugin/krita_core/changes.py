@@ -148,8 +148,8 @@ def changes(session, doc):
 
 
 def send(path, note):
-    """The user pressed the button."""
-    messages[path] = note
+    """The user pressed the button. Notes that no agent has read yet are kept too."""
+    messages[path] = "\n".join(one for one in (messages.get(path), note) if one)
 
 
 def is_for(session, path):

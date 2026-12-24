@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """File names. Everything an agent names must be inside the drawing folder."""
+import fcntl
 import os
 import shutil
+import sys
 import tempfile
 import time
 
@@ -11,18 +13,41 @@ PICTURES = (".png", ".jpg", ".jpeg", ".webp")
 _temp = None
 
 
+def real(path):
+    """The one true name of a file: symlinks followed, and upper and lower case as on the disk.
+
+    macOS treats A.kra and a.kra as the same file, so without this it could be open twice.
+    """
+    full = os.path.realpath(path)
+    if sys.platform != "darwin":
+        return full
+    there, missing = full, []
+    while not os.path.exists(there):
+        there, last = os.path.split(there)
+        missing.insert(0, last)
+    try:
+        handle = os.open(there, os.O_RDONLY | os.O_NONBLOCK)
+    except OSError:                     # not readable: leave the name as it is
+        return full
+    try:
+        there = fcntl.fcntl(handle, 50, bytes(1024)).rstrip(b"\0").decode()     # 50 is F_GETPATH
+    finally:
+        os.close(handle)
+    return os.path.join(there, *missing)
+
+
 def folder():
     """The drawing folder, from KRITA_CORE_DRAWINGS."""
     path = os.environ.get("KRITA_CORE_DRAWINGS", "")
     if not path or not os.path.isdir(path):
         raise ToolError("Krita was started without a drawing folder. Set KRITA_CORE_DRAWINGS to an existing folder.")
-    return os.path.realpath(path)
+    return real(path)
 
 
 def is_inside(path):
     """Is this path in the drawing folder, after following every symlink?"""
     root = folder()
-    return os.path.realpath(path).startswith(root + os.sep)
+    return real(path).startswith(root + os.sep)
 
 
 def inside(path, endings, must_exist=False):
@@ -30,7 +55,7 @@ def inside(path, endings, must_exist=False):
     if not isinstance(path, str) or not path.strip() or "\0" in path:
         raise ToolError("A file name must be text and not empty.")
     root = folder()
-    full = os.path.realpath(os.path.join(root, path))
+    full = real(os.path.join(root, path))
     if not full.startswith(root + os.sep):
         raise ToolError(f"{path} is outside the drawing folder. Only files inside it can be used.")
     if os.path.isdir(full):

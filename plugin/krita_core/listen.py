@@ -4,6 +4,7 @@ import json
 import os
 import queue
 import socket
+import sys
 import threading
 import traceback
 
@@ -11,10 +12,11 @@ from krita import Krita
 from PyQt5.QtCore import QObject, Qt, QTimer, pyqtSignal
 from PyQt5.QtWidgets import QApplication
 
-from . import changes, drawing, files, krita_calls, loader, nodes, render
+from . import changes, drawing, files, krita_calls, loader, paths, render
 from .jobs import Jobs
 
 LONGEST_LINE = 64 * 1024 * 1024     # bytes; pictures travel as files, so no message is larger
+NO_SIGPIPE = 0x1022                 # SO_NOSIGPIPE on macOS, which Python does not name
 TICK = 5                            # milliseconds between two slices of work
 
 
@@ -51,6 +53,9 @@ class Session:
     """One connection. Answers go through a queue, so a slow reader never holds up Krita."""
 
     def __init__(self, conn):
+        # Writing to a session that has left must give an error. By default it is a signal that ends Krita.
+        if sys.platform == "darwin":
+            conn.setsockopt(socket.SOL_SOCKET, NO_SIGPIPE, 1)
         self.conn = conn
         self.out = queue.Queue()
 
@@ -64,7 +69,7 @@ class Session:
     def write(self):
         while (line := self.out.get()) is not None:
             try:
-                self.conn.sendall(line)
+                self.conn.sendall(line, getattr(socket, "MSG_NOSIGNAL", 0))
             except OSError:
                 return                      # the session went away
 
@@ -105,7 +110,11 @@ class Core(QObject):
                 conn, _ = self.server.accept()
             except OSError:
                 return
-            session = Session(conn)
+            try:
+                session = Session(conn)
+            except OSError:                 # it has left already
+                conn.close()
+                continue
             threading.Thread(target=self.read, args=(session,), daemon=True).start()
             threading.Thread(target=session.write, daemon=True).start()
 
@@ -146,7 +155,7 @@ class Core(QObject):
         args = message.get("args")
         name = isinstance(args, dict) and (args.get("doc") or args.get("path"))
         if isinstance(name, str) and "\0" not in name:
-            changes.worked[os.path.realpath(os.path.join(os.environ.get("KRITA_CORE_DRAWINGS", ""), name))] = session
+            changes.worked[paths.real(os.path.join(os.environ.get("KRITA_CORE_DRAWINGS", ""), name))] = session
 
     def forget(self, session):
         try:
