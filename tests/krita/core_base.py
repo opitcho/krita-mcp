@@ -2,6 +2,7 @@
 # Helpers for core tests. REPO is set by run.py. Runs inside a test Krita.
 import ctypes, json, math, time
 from krita import *
+from PyQt5.QtGui import QColor
 from PyQt5.QtCore import QPoint
 from PyQt5.QtWidgets import QApplication
 lib = ctypes.CDLL(REPO + "/build/lib/libkrita_core.dylib")

@@ -14,7 +14,9 @@ print("1.2 tilt changes the mark:", len(set(out))==3, out)
 # 1.4 someone is drawing
 d,l=newdoc(); d.setActiveNode(l); QApplication.processEvents(); d.waitForDone()
 app.action("KritaShape/KisToolBrush").trigger(); QApplication.processEvents()
-win=app.activeWindow().qwindow(); c=[w for w in win.findChildren(QWidget) if w.metaObject().className() in ("KisOpenGLCanvas2","KisQPainterCanvas") and w.isVisible()]
+from PyQt5.QtWidgets import QMdiArea
+v=app.activeWindow().activeView(); v.setCurrentBrushPreset(app.resources("preset")["b) Basic-5 Size"]); v.setBrushSize(30); QApplication.processEvents()
+win=app.activeWindow().qwindow().findChild(QMdiArea).activeSubWindow(); c=[w for w in win.findChildren(QWidget) if w.metaObject().className() in ("KisOpenGLCanvas2","KisQPainterCanvas") and w.isVisible()]
 print("canvas:", [(w.metaObject().className(), w.width(), w.height()) for w in c][:3])
 canvas=[w for w in c][-1]; W,H=canvas.width(),canvas.height()
 def ev(t,x,y,b,bs): e=QMouseEvent(t,QPointF(x,y),QPointF(canvas.mapToGlobal(QPoint(int(x),int(y)))),b,bs,Qt.NoModifier); QApplication.sendEvent(canvas,e)
@@ -22,6 +24,9 @@ def spin(s):
     t=time.time(); g=0; last=t
     while time.time()-t<s: QApplication.processEvents(); time.sleep(.002); g=max(g,time.time()-last); last=time.time()
     return g
+# Krita ignores the mouse in a window that never had focus, and a test Krita starts in the background.
+from PyQt5.QtGui import QFocusEvent
+QApplication.sendEvent(canvas,QFocusEvent(QEvent.FocusIn)); spin(.3)
 start=px(l); ev(QEvent.MouseMove,W*.3,H*.5,Qt.NoButton,Qt.NoButton); ev(QEvent.MouseButtonPress,W*.3,H*.5,Qt.LeftButton,Qt.LeftButton)
 for i in range(20): ev(QEvent.MouseMove,W*(.3+.01*i),H*.5,Qt.NoButton,Qt.LeftButton); spin(.01)
 busy = not d.tryBarrierLock()
