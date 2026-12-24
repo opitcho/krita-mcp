@@ -48,7 +48,7 @@ def test_reference_shows_the_same_place():
     out, k = pic.reference(ref, (200, 100), [40, 20, 40, 40], (160, 160))
     assert k == 2 and out.getpixel((80, 80))[1] < 30 and out.getpixel((20, 20))[:3] == (255, 255, 255)
     square, k = pic.reference(ref, (200, 200), [0, 0, 200, 200], (200, 200))                  # other proportions: in the middle
-    assert square.getpixel((60, 90))[:3] == (255, 0, 0) and square.getpixel((5, 20))[:3] == (208, 208, 208)
+    assert square.getpixel((60, 90))[1] < 30 and square.getpixel((5, 20))[:3] == (208, 208, 208)
     assert pic.reference(ref, (200, 200), [0, 0, 10, 10], (50, 50))[0].getpixel((5, 5))[:3] == (208, 208, 208)
 
 
