@@ -128,14 +128,15 @@ def save(session, doc, path=None):
     yield from nodes.idle(doc)
     os.makedirs(os.path.dirname(full), exist_ok=True)
     paths.keep_previous(full)
-    with no_dialogs(doc):
-        if full == own:
-            done = doc.save()
-        else:
-            settings = InfoObject()
-            if full.lower().endswith(".png"):
-                settings.setProperties({"alpha": True, "compression": 6, "forceSRGB": True, "indexed": False, "interlaced": False})
-            done = doc.exportImage(full, settings)
+    settings = InfoObject()
+    settings.setProperties({"alpha": True, "compression": 6, "forceSRGB": True, "indexed": False, "interlaced": False}
+                           if full.lower().endswith(".png") else {})
+
+    def write():
+        with no_dialogs(doc):
+            return doc.save() if full == own else doc.exportImage(full, settings)
+
+    done = yield from nodes.saved(doc, write)
     if not done:
         raise ToolError(f"Krita could not write {os.path.relpath(full, paths.folder())}. The previous version is still there.")
     return {"path": full}

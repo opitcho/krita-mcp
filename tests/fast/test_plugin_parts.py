@@ -290,3 +290,19 @@ def test_the_skill_page_is_up_to_date():
     from tools import krita_methods
     page = (pathlib.Path(__file__).parents[2] / "skill/krita-methods.md").read_text()
     assert page.split(krita_methods.START)[1].split(krita_methods.END)[0] == f"\n{krita_methods.page()}"
+
+
+# ---- saving ----
+
+class Open:
+    def width(self):
+        return 100
+
+
+def test_saving_waits_for_krita_s_own_automatic_copy():
+    answers = [False, False, True]
+    assert run(nodes.saved(Open(), lambda: answers.pop(0))) is True and answers == []
+
+
+def test_saving_gives_up_in_the_end():
+    assert run(nodes.saved(Open(), lambda: False, seconds=0.3)) is False

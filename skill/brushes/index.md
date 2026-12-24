@@ -89,7 +89,7 @@ Page: `brushes/markers.md` (to be written)
 
 ## Bristles
 
-Page: `brushes/bristles.md` (to be written)
+Page: [bristles.md](bristles.md), with a card for each
 
 - `f) Bristles-1 Details`
 - `f) Bristles-2 Flat Rough`
@@ -101,7 +101,7 @@ Page: `brushes/bristles.md` (to be written)
 
 ## Dry bristles
 
-Page: `brushes/dry-bristles.md` (to be written)
+Page: [dry-bristles.md](dry-bristles.md), with a card for each
 
 - `g) Dry Bristles`
 - `g) Dry Bristles Eroded` (two tips)
@@ -121,7 +121,7 @@ Page: `brushes/chalk-charcoal.md` (to be written)
 
 ## Wet paint
 
-Page: `brushes/wet-paint.md` (to be written)
+Page: [wet-paint.md](wet-paint.md), with a card for each
 
 - `i) Wet Bristles` (smudge)
 - `i) Wet Bristles Rough` (smudge)
@@ -136,7 +136,7 @@ Page: `brushes/wet-paint.md` (to be written)
 
 ## Watercolour
 
-Page: `brushes/watercolour.md` (to be written)
+Page: [watercolour.md](watercolour.md), with a card for each
 
 - `j) WaterC Basic Lines-Dry` (textured, two tips)
 - `j) WaterC Basic Lines-Wet` (textured, two tips)
@@ -159,7 +159,7 @@ Page: `brushes/watercolour.md` (to be written)
 
 ## Blenders
 
-Page: `brushes/blenders.md` (to be written)
+Page: [blenders.md](blenders.md), with a card for each
 
 - `k) Blender Basic` (smudge, textured)
 - `k) Blender Blur` (smudge)
@@ -171,7 +171,7 @@ Page: `brushes/blenders.md` (to be written)
 
 ## Adjust
 
-Page: `brushes/adjust.md` (to be written)
+Page: [adjust.md](adjust.md), with a card for each
 
 - `l) Adjust Color`
 - `l) Adjust Dodge`
@@ -181,7 +181,7 @@ Page: `brushes/adjust.md` (to be written)
 
 ## Thick paint
 
-Page: `brushes/thick-paint.md` (to be written)
+Page: [thick-paint.md](thick-paint.md), with a card for each
 
 - `m) RGBA 01 Thick-dry` (textured)
 - `m) RGBA 02 Thickpaint` (textured)
@@ -210,7 +210,7 @@ Page: `brushes/pixel-art.md` (to be written)
 
 ## Special
 
-Page: `brushes/special.md` (to be written)
+Page: [special.md](special.md), with a card for each
 
 - `v) Clone Tool` (clone)
 - `v) Distort Grow` (deform)
@@ -259,7 +259,7 @@ Page: `brushes/textures.md` (to be written)
 
 ## Stamps
 
-Page: `brushes/stamps.md` (to be written)
+Page: [stamps.md](stamps.md), with a card for each
 
 - `z) Stamp Bokeh`
 - `z) Stamp Floor`
