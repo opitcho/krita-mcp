@@ -220,10 +220,11 @@ With `search`, returns matching brush names with their engine. With `name`, retu
 
 ```python
 make_brush(name, base, tip=None, texture=None, settings=None)
-make_brush(name="dry ink", base="soft graphite", tip="images/generated-tip.png",
-           settings={"spacing": 0.08, "size_curve": "0,0.3; 1,1"})
+make_brush(name="tree bark", base="soft graphite",
+           tip=["images/bark-1.png", "images/bark-2.png", "images/bark-3.png"],
+           settings={"spacing": 0.3, "size_curve": "0,0.3; 1,1", "tip_order": "random"})
 ```
-Makes a new brush, or a new version of one that agents made. Installed brushes cannot be overwritten. Returns the test sheet, the settings that differ from `base`, and any setting that has no effect because its option is off in this brush.
+Makes a new brush, or a new version of one that agents made. An agent can do this in the middle of a drawing. `tip` takes one picture or a list. Installed brushes cannot be overwritten. Returns the test sheet, the settings that differ from `base`, and any setting that has no effect because its option is off in this brush.
 
 ### Animate
 
@@ -317,14 +318,14 @@ Three pieces do the work. The **server** checks arguments and paths and prepares
 
 ## Making your own brush
 
-An agent can start from three things: any existing brush (`base`), pictures (`tip` and `texture`), and any Krita setting (`settings`). `tip` is the shape stamped along the stroke. `texture` is the paper or grain that shows through it. Both can be generated images or crops from a scan.
+An agent can start from three things: any existing brush (`base`), pictures (`tip` and `texture`), and any Krita setting (`settings`). `tip` is the shape stamped along the stroke. It can be one picture or several versions of the same mark. With one picture, the eye soon notices that the same mark repeats. With three to five, it looks natural. `tip_order` says how Krita chooses the next one: `random`, `in turn`, by `pressure` or by `direction`. `texture` is the paper or grain that shows through it. Both can be generated images or crops from a scan.
 
 1. The server turns the pictures to greyscale. Dark means paint. It blends opposite edges of the texture so that it repeats without a seam.
 2. The core copies the base brush, puts in the pictures, and changes the settings. It does this with Krita's own code, because changing only the texture's file name, for example, leaves the old texture in place. A curve such as `"0,0.3; 1,1"` says how a setting follows pressure, and turns that option on. An unknown setting name is refused with the closest match.
 3. The C++ library adds the brush to Krita. It also appears in your brush list, and you can use it by hand.
 4. The core paints the test sheet with the new brush and returns it.
 
-The agent compares the sheet with its reference, changes one or two settings, and calls `make_brush` again with the same name. Drawings keep the exact version they were painted with, so a new version does not change old strokes.
+The test sheet also shows one long, even stroke, where a repeating pattern is easiest to see. The agent compares the sheet with its reference, changes one or two settings, and calls `make_brush` again with the same name. Drawings keep the exact version they were painted with, so a new version does not change old strokes.
 
 We add no automatic hand wobble. In the pencil prototype, many light strokes placed on purpose looked better than one line with random wobble. `make-a-brush.md` shows this as an example.
 
@@ -363,8 +364,8 @@ Only frames where something changes are painted. Each frame is a separate reques
 
    *You see:* our stroke next to the same one from Python's `paintLine`, and the result of each test.
 2. **Draw and look.** Build the socket, `open`, `save`, `draw`, `edit`, `strokes`, `undo`, `view` and `krita`. *You see:* an agent paints a named group, looks at it, and changes one stroke. Then it crops and resizes a generated image, puts it in a section, paints over it, and moves and resizes it together with other sections.
-3. **Test the art early.** A fresh agent reproduces seven generated pictures in different styles, from oil to digital painting, and does two ordinary drawing tasks, only with our tools and the installed brushes. `evaluation.md` has the full list, the scores, and four hidden pictures that nobody building the tools sees. *You see:* each result next to the original, and you score them. What looks wrong decides what we fix before we go on.
-4. **Brushes.** Build `brushes` and `make_brush`. *You see:* the full example above, a picture card for each of the 146 active brushes, a brush made from a generated picture in your own brush list, and the two weakest pictures of step 3 painted again.
+3. **Make brushes and test the art early.** Build `brushes` and `make_brush`. Then a fresh agent reproduces seven generated pictures in different styles, from oil to digital painting, and does two ordinary drawing tasks. Three of the pictures are made twice: once with the installed brushes only, and once with brushes that the agent makes while it draws. `evaluation.md` has the full list and the scores. *You see:* each result next to the original, the two versions side by side, and the brushes the agent made. You score them. What looks wrong decides what we fix before we go on.
+4. **Brush cards.** Paint and describe a picture card for each of the 146 active brushes, and for the best brushes made in step 3. *You see:* the cards, and the two weakest pictures of step 3 painted again.
 5. **Several agents.** Test the tools with agents working at the same time. *You see:* two agents painting one file, a third painting another, and the parent finishing a layer that a subagent left.
 6. **Animation.** Build `animate` and video export. *You see:* one clip made with poses, where a hand follows its arm, and one drawn frame by frame. You score them too.
 7. **Skill and final check.** Write the skill from what worked in steps 2 to 6. Then you choose a target picture and a target clip. A fresh agent gets only the server and the skill. *You see:* target and result side by side, with the full list of calls. If it falls short, we fix the tool or skill responsible and run it again with another fresh agent.

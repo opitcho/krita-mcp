@@ -13,6 +13,7 @@ None at the moment.
 - **Q3, 24 December 2026.** After step 5, the new server simply replaces the old one, in one restart of Krita.
 - **Q5, 24 December 2026.** The code is on GitHub, in the private repository `krita-mcp`. Commits are pushed there.
 - **Q4, 24 December 2026.** Agents reproduce eight pictures in different styles that Codex makes from detailed prompts. Well-known artworks are not used, because a model could draw them from memory. `evaluation.md` has the tasks, scores, and rules against tuning to the test; `evaluation-prompts.md` has the prompts.
+- **24 December 2026.** Brush-making is tested early, in step 3, and a brush can have several tips.
 
 ## What was checked on this Mac (24 December 2026)
 
@@ -116,17 +117,19 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - 2.10 Compare the hidden copy with the real layer for smudge brushes, masks and brushes that read other layers
 - *You see:* the demo of step 2 in `plan.md`.
 
-**Step 3. Test the art early** (needs 2, uses `evaluation.md`)
-- 3.1 Codex makes the eight pictures from `evaluation-prompts.md`, and each is checked. A separate agent writes the prompts for the four hidden ones.
-- 3.2 A fresh agent reproduces A1 to A7 and does tasks B1 and B2
-- 3.3 At most three rounds of fixes. Each fix must help more than one picture, and everything is run again.
+**Step 3. Make brushes and test the art early** (needs 2, uses `evaluation.md`)
+- 3.1 `core_brush` with one tip, several tips and a texture. *Done when* five very different brushes are copied and changed correctly.
+- 3.2 `brushes` and `make_brush`. *Done when* a brush made from three Codex pictures shows no repeating pattern in a long stroke.
+- 3.3 Codex makes the eight pictures from `evaluation-prompts.md`, and each is checked. A separate agent writes the prompts for the four hidden ones.
+- 3.4 A fresh agent reproduces A1 to A7 and does tasks B1 and B2.
+- 3.5 A1, A4 and A5 twice: once with the installed brushes only, once with brushes the agent makes itself.
+- 3.6 At most three rounds of fixes. Each fix must help more than one picture, and everything is run again.
 - **Gate 2:** Oscar scores the results. Five of the seven pictures get 3 or more for "made by hand".
 
-**Step 4. Brushes** (needs gate 2)
-- 4.1 `core_brush`, checked against five very different brushes
-- 4.2 `brushes` and `make_brush`
-- 4.3 Cards for the 146 active brushes: a script paints them, an agent writes the text, a second agent checks a sample
-- 4.4 The two weakest pictures painted again
+**Step 4. Brush cards** (needs gate 2)
+- 4.1 Cards for the 146 active brushes: a script paints them, an agent writes the text, a second agent checks a sample
+- 4.2 Cards for the best brushes made in step 3
+- 4.3 The two weakest pictures painted again
 
 **Step 5. Several agents** (needs 2)
 - 5.1 Two agents in one drawing, a third in another

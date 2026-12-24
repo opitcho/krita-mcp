@@ -54,7 +54,8 @@ The measured numbers help to find problems. Oscar's two scores decide.
 | When | What | Passes when (proposal) |
 |---|---|---|
 | Step 3 | A1 to A7, B1, B2 | five of the seven pictures score 3 or more for "made by hand" |
-| Step 4 | the two weakest again, with our own brushes | both improve |
+| Step 3 | A1, A4 and A5 twice: installed brushes only, and brushes the agent makes | shows whether making brushes gives better pictures; no pass mark |
+| Step 4 | the two weakest again, with the brush cards | both improve |
 | Step 5 | B4, B5 | no visible break between the halves |
 | Step 6 | A8 | the movement scores 3 or more |
 | Step 7 | the four hidden pictures, B3, B6 | on average no more than half a point below the practice pictures |
