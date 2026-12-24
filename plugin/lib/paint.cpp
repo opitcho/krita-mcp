@@ -17,6 +17,8 @@
 #include <KoColor.h>
 #include <KoCompositeOpRegistry.h>
 #include <freehand_stroke.h>
+#include <kis_algebra_2d.h>
+#include <kis_distance_information.h>
 #include <kis_paint_information.h>
 #include <kis_paint_layer.h>
 #include <kis_painter.h>
@@ -83,10 +85,6 @@ void paintStroke(Job &job, const QJsonObject &s)
 
     KisResourcesSnapshotSP resources = new KisResourcesSnapshot(job.hidden, job.copy, &provider, nullptr, {job.copy}, preset);
 
-    setSharedRandom(quint32(s["seed"].toInt()));
-    auto *strategy = new FreehandStrokeStrategy(resources, new KisFreehandStrokeInfo(), kundo2_noi18n("agent"));
-    setSharedRandom(QRandomGenerator::system()->generate());
-
     QVector<KisPaintInformation> pens;
     for (const auto &v : s["pens"].toArray()) {
         const QJsonArray p = v.toArray();
@@ -94,6 +92,16 @@ void paintStroke(Job &job, const QJsonObject &s)
                                     p[3].toDouble(), p[4].toDouble(), 0, 0, 1, p[5].toDouble(), 0);
     }
     need(!pens.isEmpty(), "a stroke needs at least one point");
+
+    // Without a start, Krita counts the way from the corner of the picture to the first point as part of the stroke.
+    double direction = 0;
+    for (const auto &p : pens)
+        if (p.pos() != pens[0].pos()) { direction = KisAlgebra2D::directionBetweenPoints(pens[0].pos(), p.pos(), 0); break; }
+    const KisDistanceInformation startsHere(pens[0].pos(), direction);
+    setSharedRandom(quint32(s["seed"].toInt()));
+    auto *strategy = new FreehandStrokeStrategy(resources, new KisFreehandStrokeInfo(startsHere), kundo2_noi18n("agent"));
+    setSharedRandom(QRandomGenerator::system()->generate());
+
     KisStrokeId id = job.hidden->startStroke(strategy);
     if (pens.size() == 1) job.hidden->addJob(id, new FreehandStrokeStrategy::Data(0, pens[0]));
     for (int i = 1; i < pens.size(); ++i)
