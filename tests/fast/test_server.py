@@ -81,7 +81,7 @@ def test_tools_are_as_in_the_plan():
     async def test(s):
         tools = {t.name: t for t in (await s.client.list_tools()).tools}
         plan = {
-            "open": "doc width height fps", "save": "doc path frames layers area", "draw": "doc layer strokes brush replace inside frame",
+            "open": "doc width height fps", "save": "doc path frames layers area close", "draw": "doc layer strokes brush replace inside frame",
             "edit": "doc what group move scale turn mirror corners crop mask adjust opacity blend", "strokes": "doc layer frame",
             "undo": "doc layer steps", "view": "doc area layers frames grid beside colors changes wait", "brushes": "search name",
             "make_brush": "name base tip tip_is texture settings", "animate": "doc parts poses swaps", "krita": "doc calls"}
@@ -197,11 +197,13 @@ def test_save():
         got, _ = await s("save", doc="study.kra", path="out/part.png", area=[0, 90, 100, 20], layers=["a"])
         assert os.path.samefile(got["file"], s.folder / "out/part.png")
         assert Image.open(s.folder / "out/part.png").size == (100, 20) and got["area"] == [0, 90, 100, 20]
+        assert "without path" in await s.refused("save", doc="study.kra", path="out/part.png", close=True)
         for _ in range(2):
             got, _ = await s("save", doc="study.kra", path="out/clip.gif", frames=[0, 3])
         assert Image.open(s.folder / "out/clip.gif").size == (400, 300) and (s.folder / "out/clip.previous.gif").exists()
         assert "first and last" in await s.refused("save", doc="study.kra", path="clip.mp4")
         assert "must end in" in await s.refused("save", doc="study.kra", path="clip.avi")
+        assert (await s("save", doc="study.kra", close=True))[0]["closed"]
     run(test)
 
 

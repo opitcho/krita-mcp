@@ -72,6 +72,21 @@ def test_save_keeps_the_previous_version_and_the_strokes(link, doc):
     formats.check_stored(index, kept)
 
 
+def test_save_and_close(link, doc):
+    paint(doc, "left/edge", [5, 5, 10, 10])
+    assert "without path" in link.error("save", doc=doc, path="copy.kra", close=True)["error"]
+    assert link.ok("save", doc=doc, close=True) == {"path": doc, "closed": True}
+    assert doc not in [d["doc"] for d in link.ok("documents")["docs"]]
+    assert layer(link.ok("open", path=doc), "left/edge")["area"] == [5, 5, 10, 10]
+
+
+def test_a_drawing_of_the_user_is_not_closed(link, doc):
+    link.ok("save", doc=doc, close=True)
+    in_krita(f"from krita import Krita\nd = Krita.instance().openDocument({doc!r})\nKrita.instance().activeWindow().addView(d)\nresult = True")
+    assert "stays open" in link.error("save", doc=doc, close=True)["error"]
+    assert doc in [d["doc"] for d in link.ok("documents")["docs"]]
+
+
 def test_save_a_copy_and_a_png(link, doc):
     paint(doc, "left/edge", [5, 5, 10, 10])
     store_strokes(doc, "left/edge")

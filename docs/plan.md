@@ -157,7 +157,7 @@ open(doc="study.kra")
 Opens a file, or creates it if you give a size. Without `doc`, it lists the open files. Returns the size, frame rate, and every layer with its name, the area it covers and its stroke count.
 
 ```python
-save(doc, path=None, frames=None, layers=None, area=None)
+save(doc, path=None, frames=None, layers=None, area=None, close=False)
 save(doc="study.kra", path="out/study.mp4", frames=[0, 48])
 ```
 Saves the `.kra`, or exports to the type in `path`: PNG, GIF or MP4. `layers` and `area` export only a part of the drawing. For video, it exports each frame and joins them with the `ffmpeg` that ships in Krita. When it overwrites a file, it keeps the previous version beside it. Returns the path.

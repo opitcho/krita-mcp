@@ -170,7 +170,7 @@ class StandIn:
             layers.append({"name": name, "type": "paintlayer", "area": area, "visible": True, "strokes": len(strokes)})
         return {**self.about(path), "layers": layers}
 
-    def do_save(self, doc, path=None):
+    def do_save(self, doc, path=None, close=False):
         self.doc(doc)
         with open(path or doc, "w") as f:
             f.write("saved")

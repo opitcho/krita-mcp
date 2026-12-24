@@ -14,8 +14,8 @@ This page says what exists. The other pages say more about one part each.
 | Page | Question it answers |
 |---|---|
 | [brushes/index.md](brushes/index.md) | Which kinds of brush are there? The 20 families and the names of all brushes |
-| `brushes/<family>.md` | Which one in that family? One line for each brush, one picture that compares them. *To be written* |
-| `brushes/<family>/<brush>.md` | Is this the right one? The full card. *To be written* |
+| `brushes/<family>.md` | Which one in that family? One line for each brush, one picture that compares them |
+| `brushes/<family>/<brush>.md` | Is this the right one? The full card. |
 | [make-a-brush.md](make-a-brush.md) | None of them fits. How do I make one? |
 | [brush-settings.md](brush-settings.md) | Which setting changes what? |
 | [animate.md](animate.md) | How do I make it move? |
@@ -26,7 +26,7 @@ This page says what exists. The other pages say more about one part each.
 | Tool | What it does |
 |---|---|
 | `open` | Opens or creates a drawing and lists its layers. Without a name, lists the open drawings |
-| `save` | Saves the drawing, or exports a PNG, GIF or MP4 |
+| `save` | Saves the drawing, or exports a PNG, GIF or MP4. `close=True` also closes it, and is only possible for drawings that an agent opened |
 | `draw` | Paints strokes, fills and images in a section |
 | `edit` | Moves, scales, turns, crops, masks or groups what is already there |
 | `strokes` | Returns the stored strokes of a section |

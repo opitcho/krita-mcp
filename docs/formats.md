@@ -22,7 +22,7 @@ These are the plugin's tools. They are smaller than the MCP tools: the server ch
 | `hello` | | `krita`, `home`, `core` (true if the C++ library is loaded, else a reason) |
 | `documents` | | `docs`: list of `doc`, `path`, `width`, `height`, `fps` |
 | `open` | `path`, `width`, `height`, `fps` | `doc`, `path`, `width`, `height`, `fps`, `layers` |
-| `save` | `doc`, `path` | `path` |
+| `save` | `doc`, `path`, `close` | `path`, `closed` |
 | `render` | `doc`, `area`, `layers`, `frame`, `max_side` | `png`, `area`, `scale` |
 | `draw` | `doc`, `layer`, `strokes`, `brush`, `replace`, `inside`, `frame` | `strokes`, `area` |
 | `edit` | `doc`, `what`, `group`, `matrix`, `corners`, `mask`, `adjust`, `opacity`, `blend` | `areas` |

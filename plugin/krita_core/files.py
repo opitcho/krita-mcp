@@ -9,6 +9,7 @@ from . import nodes, paths, store
 from .errors import ToolError
 
 KRA = ".kra"
+opened = set()       # drawings that an agent opened: only these can be closed by an agent
 
 
 @contextmanager
@@ -63,6 +64,7 @@ def open(session, path, width=None, height=None, fps=None):
         else:
             doc = create(target, width, height, fps or 24)
         show(doc)
+        opened.add(nodes.layer_id(doc.rootNode()))
         if is_picture:
             doc.setFileName(target)
             doc.setModified(True)
@@ -115,10 +117,14 @@ def show(doc):
     window.addView(doc)
 
 
-def save(session, doc, path=None):
+def save(session, doc, path=None, close=False):
     """Save the drawing, or write a copy as .kra or .png. The drawing keeps its own file name."""
     doc = nodes.document(doc)
     own = nodes.path_of(doc)
+    if close and path is not None:
+        raise ToolError("close works only when the drawing itself is saved, so without path.")
+    if close and nodes.layer_id(doc.rootNode()) not in opened:
+        raise ToolError("The user opened this drawing, so it stays open. Save it without close.")
     full = paths.inside(path, [KRA, ".png"]) if path is not None else own
     if full == own and not own.lower().endswith(KRA):
         raise ToolError("This is an open picture, not a .kra file, so its layers and strokes cannot be saved in it. "
@@ -139,4 +145,11 @@ def save(session, doc, path=None):
     done = yield from nodes.saved(doc, write)
     if not done:
         raise ToolError(f"Krita could not write {os.path.relpath(full, paths.folder())}. The previous version is still there.")
-    return {"path": full}
+    if close:
+        yield from nodes.idle(doc)
+        if doc.modified():
+            raise ToolError("The drawing is saved, but somebody changed it in the meantime, so it stays open.")
+        opened.discard(nodes.layer_id(doc.rootNode()))
+        with no_dialogs(doc):
+            doc.close()
+    return {"path": full, **({"closed": True} if close else {})}

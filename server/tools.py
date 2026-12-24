@@ -68,12 +68,13 @@ class Tools:
         return {**self.named(answer), **note}
 
     async def save(self, doc: str, path: str | None = None, frames: list[int] | None = None,
-                   layers: list[str] | None = None, area: list[float] | None = None):
+                   layers: list[str] | None = None, area: list[float] | None = None, close: bool = False):
         """Save the .kra, or export to the type in `path`: .png, .gif or .mp4.
 
         save(doc="study.kra")
         save(doc="study.kra", path="out/study.png", layers=["plant"], area=[400, 200, 800, 600])
         save(doc="study.kra", path="out/study.mp4", frames=[0, 48])
+        close=True also closes the drawing in Krita, once nobody works on it any more. Open drawings make Krita slower.
         layers and area export only a part. frames is [first, last] for a video, or [n] for one PNG.
         An overwritten file is kept beside the new one as name.previous.ending.
         Returns the path, and in `file` where it is on this computer."""
@@ -81,8 +82,10 @@ class Tools:
         if path is None or path.lower().endswith(".kra"):
             need(frames is None and layers is None and area is None, "frames, layers and area work only when exporting: give a path that ends in .png, .gif or .mp4")
             target = self.folder.full(path, KRA, "path", must_exist=False) if path is not None else None
-            saved = (await self.krita("save", doc=full, path=target))["path"]
-            return {"path": self.folder.short(saved), "file": saved}
+            need(not (close and path is not None), "close works only without path, when the drawing itself is saved")
+            done = await self.krita("save", doc=full, path=target, **({"close": True} if close else {}))
+            return {"path": self.folder.short(done["path"]), "file": done["path"], **({"closed": True} if close else {})}
+        need(not close, "close works only without path, when the drawing itself is saved")
         target = self.folder.full(path, [*PNG, ".gif", ".mp4"], "path", must_exist=False)
         layers = checks.names(layers, "layers") if layers is not None else None
         area = checks.area(area) if area is not None else None
