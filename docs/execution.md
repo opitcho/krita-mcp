@@ -4,9 +4,7 @@ How `plan.md` gets built: what the code looks like, in which order it is written
 
 ## Open questions
 
-Each has a default. The build uses the default until Oscar answers.
-
-- **Q4. What should the five test drawings show?** Before we build the rest, an agent makes five small pictures with our tools, one per style: pencil portrait, ink, watercolour landscape, oil, and charcoal. Each one copies a reference picture. You put them side by side and say whether they look hand-drawn. *Default:* Codex generates the five reference pictures, and you can replace any of them. Each test drawing gets at most three rounds of fixes before you judge it.
+None at the moment.
 
 ## Decided
 
@@ -14,6 +12,7 @@ Each has a default. The build uses the default until Oscar answers.
 - **Q2, 24 December 2026.** Agents may save files they created without asking. They save Oscar's own files only when he asks. The previous version is always kept.
 - **Q3, 24 December 2026.** After step 5, the new server simply replaces the old one, in one restart of Krita.
 - **Q5, 24 December 2026.** The code is on GitHub, in the private repository `krita-mcp`. Commits are pushed there.
+- **Q4, 24 December 2026.** Agents reproduce real drawings in many styles, instead of five pictures made for the test. `evaluation.md` has the pictures, tasks, scores, and rules against tuning to the test.
 
 ## What was checked on this Mac (24 December 2026)
 
@@ -117,35 +116,37 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - 2.10 Compare the hidden copy with the real layer for smudge brushes, masks and brushes that read other layers
 - *You see:* the demo of step 2 in `plan.md`.
 
-**Step 3. Test the art early** (needs 2)
-- 3.1 Five references
-- 3.2 Five test drawings by an agent that uses only our tools
-- 3.3 At most three rounds of fixes, in the tools or in notes for the skill
-- **Gate 2:** you judge the five test drawings.
+**Step 3. Test the art early** (needs 2, uses `evaluation.md`)
+- 3.1 Save the reference pictures. A separate agent, or Oscar, chooses the four hidden ones.
+- 3.2 A fresh agent reproduces A1 to A7 and does tasks B1 and B2
+- 3.3 At most three rounds of fixes. Each fix must help more than one picture, and everything is run again.
+- **Gate 2:** Oscar scores the results. Five of the seven pictures get 3 or more for "made by hand".
 
 **Step 4. Brushes** (needs gate 2)
 - 4.1 `core_brush`, checked against five very different brushes
 - 4.2 `brushes` and `make_brush`
 - 4.3 Cards for the 146 active brushes: a script paints them, an agent writes the text, a second agent checks a sample
-- 4.4 The weakest test drawing painted again
+- 4.4 The two weakest pictures painted again
 
 **Step 5. Several agents** (needs 2)
 - 5.1 Two agents in one drawing, a third in another
 - 5.2 Claude Code and Codex in the same drawing
 - 5.3 A subagent is stopped halfway and the parent continues
-- 5.4 One hour of mixed calls without a crash, a lost stroke or growing memory
+- 5.4 Evaluation tasks B4 and B5
+- 5.5 One hour of mixed calls without a crash, a lost stroke or growing memory
 - **Gate 3:** swap the old server for the new one in your own Krita.
 
 **Step 6. Animation** (needs 2, can run beside 4 and 5)
 - 6.1 Poses, bend and parent, first as numbers in fast tests
 - 6.2 Painting frames, swaps, and frame-by-frame drawing
 - 6.3 Export to MP4 and GIF
-- 6.4 Two clips, judged by you
+- 6.4 Evaluation picture A8, and one clip made with poses, judged by you
 
 **Step 7. Skill and final check** (needs 3 to 6)
 - 7.1 The skill pages, from notes taken since step 3
 - 7.2 `install.sh`, tried on a clean test Krita
-- 7.3 A fresh agent with your target picture and clip
+- 7.3 The four hidden pictures and tasks B3 and B6, by a fresh agent
+- 7.4 Your own target picture and clip
 
 ## What is needed from Oscar
 
@@ -153,7 +154,7 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - At 1.4: a minute of drawing while an agent paints.
 - At gate 2 and 6.4: judging the pictures and clips.
 - Before gate 3: closing and opening your Krita once.
-- At 7.3: one target picture and one target clip.
+- At 7.3: a rough sketch for task B6. At 7.4: one target picture and one target clip.
 
 ## When to stop and ask
 
