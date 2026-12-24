@@ -5,6 +5,7 @@
 #include "oil.h"
 
 #include <QBuffer>
+#include <QElapsedTimer>
 #include <QImage>
 #include <QVBoxLayout>
 #include <QLabel>
@@ -70,7 +71,7 @@ public:
         m_canvas = wet.canvas; m_before = m_canvas->cells;
     }
     void paintLine(const KisPaintInformation &a, const KisPaintInformation &b, KisDistanceInformation *) override { if (m_stroke.pens.empty()) push(a); push(b); }
-    std::pair<int, bool> doAsynchronousUpdate(QVector<KisRunnableStrokeJobData *> &) override { paintAll(); return {50, false}; }
+    std::pair<int, bool> doAsynchronousUpdate(QVector<KisRunnableStrokeJobData *> &) override { QElapsedTimer t; t.start(); paintAll(); return {qMax(40, int(t.elapsed()) * 6), false}; }      // milliseconds until the next update
 protected:
     KisSpacingInformation paintAt(const KisPaintInformation &i) override { push(i); return KisSpacingInformation(1.0); }
     KisSpacingInformation updateSpacingImpl(const KisPaintInformation &) const override { return KisSpacingInformation(1.0); }
