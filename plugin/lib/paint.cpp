@@ -9,6 +9,7 @@
 #include <QPainterPath>
 #include <QtMath>
 #include <QRandomGenerator>
+#include <QSharedPointer>
 #include <cstring>
 #include <random>
 #include <type_traits>
@@ -41,6 +42,13 @@
 
 namespace {
 
+// A stroke that is ready to be painted.
+struct Prepared {
+    KisStrokeStrategy *strategy = nullptr;
+    QVector<KisPaintInformation> pens;
+    ~Prepared() { delete strategy; }        // only if it was never started; Krita deletes the others
+};
+
 struct Job {
     QString doc, layer;
     int frame = 0;
@@ -51,6 +59,7 @@ struct Job {
     KisSelectionSP inside;     // null: paint everywhere
     QMap<QString, KisSelectionSP> masks;    // masks of single items, by path
     QRect only;                // empty: the whole layer. Otherwise only this area changes
+    QVector<QSharedPointer<Prepared>> prepared;     // one for each item, null for fills and pictures
     int next = 0;              // the first item that was not handed to Krita yet
 };
 
@@ -131,7 +140,9 @@ KisSelectionSP maskFor(Job &job, const QJsonObject &item)
     return job.masks[path];
 }
 
-void paintStroke(Job &job, const QJsonObject &s)
+// Making a stroke takes numbers from the shared random generator, and so does painting one. So all strokes
+// of a job are made before the first one is painted. Otherwise the two would mix, in a new way each time.
+QSharedPointer<Prepared> prepareStroke(Job &job, const QJsonObject &s)
 {
     KisPaintOpPresetSP preset = presetNamed(s["preset"].toString());
     preset->settings()->setPaintOpSize(s["size"].toDouble());
@@ -163,9 +174,17 @@ void paintStroke(Job &job, const QJsonObject &s)
     for (const auto &p : pens)
         if (p.pos() != pens[0].pos()) { direction = KisAlgebra2D::directionBetweenPoints(pens[0].pos(), p.pos(), 0); break; }
     const KisDistanceInformation startsHere(pens[0].pos(), direction);
-    auto *strategy = new SeededStroke(quint32(s["seed"].toDouble()), resources, startsHere);
+    QSharedPointer<Prepared> stroke(new Prepared);
+    stroke->pens = pens;
+    stroke->strategy = new SeededStroke(quint32(s["seed"].toDouble()), resources, startsHere);
+    return stroke;
+}
 
-    KisStrokeId id = job.hidden->startStroke(strategy);
+void paintStroke(Job &job, Prepared &stroke)
+{
+    const QVector<KisPaintInformation> &pens = stroke.pens;
+    KisStrokeId id = job.hidden->startStroke(stroke.strategy);
+    stroke.strategy = nullptr;                           // it belongs to Krita now
     if (pens.size() == 1) job.hidden->addJob(id, new FreehandStrokeStrategy::Data(0, pens[0]));
     for (int i = 1; i < pens.size(); ++i)
         job.hidden->addJob(id, new FreehandStrokeStrategy::Data(0, pens[i - 1], pens[i]));
@@ -248,11 +267,16 @@ bool feed(Job &job)
     const QJsonArray items = job.json["items"].toArray();
     QElapsedTimer clock;
     clock.start();
+    while (job.prepared.size() < items.size()) {
+        if (clock.elapsed() >= 12) return false;
+        const QJsonObject o = items[job.prepared.size()].toObject();
+        job.prepared << (o["kind"].toString() == "stroke" ? prepareStroke(job, o) : QSharedPointer<Prepared>());
+    }
     while (job.next < items.size() && clock.elapsed() < 12) {
         const QJsonObject o = items[job.next].toObject();
         const QString kind = o["kind"].toString();
         if (kind == "stroke") {
-            paintStroke(job, o);
+            paintStroke(job, *job.prepared[job.next]);
         } else {
             if (!job.hidden->isIdle()) return false;
             if (kind == "fill") paintFill(job, o);
@@ -310,6 +334,7 @@ void start(Job &job)
     }
     job.seen = real->sequenceNumber();
     job.next = 0;
+    job.prepared.clear();
     job.hidden = new KisImage(nullptr, image->width(), image->height(), image->colorSpace(), "krita-mcp hidden");
     // Krita renders brush marks on several threads, and animated tips take random numbers while they
     // are rendered. With one thread the order is fixed, so the same strokes always give the same pixels.
@@ -364,13 +389,14 @@ CORE_API char *core_place(const char *text)
     char *out = guarded([&]() -> QJsonObject {
         sweep();
         need(!ids.isEmpty(), "no job was named");
-        bool ready = true;
         for (int id : ids) {
             need(jobs.contains(id), "there is no such job");
             need(jobs[id].doc == jobs[ids[0]].doc, "the jobs belong to different documents");
-            ready = feed(jobs[id]) && ready;
         }
-        if (!ready) return {{"done", false}};
+        // One job after the other, also after a cancelled one, because they share the random generator.
+        if (!stopped.isEmpty()) return {{"done", false}};
+        for (int id : ids)
+            if (!feed(jobs[id])) return {{"done", false}};
 
         KisImageSP image = imageOf(jobs[ids[0]].doc);
         if (!image->tryBarrierLock()) return {{"done", false}, {"busy", true}};          // the user is drawing
