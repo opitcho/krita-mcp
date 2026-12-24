@@ -7,7 +7,7 @@ An MCP server and a C++ Krita plugin that let AI agents draw, paint and animate 
 - **MCP server (Python):** nine tools, request checks, the hand engine and a skill.
 - **Krita plugin:** a small Python loader and a C++ core for full pen strokes, their undo and animation frames.
 
-See [docs/tools.md](docs/tools.md), [docs/plan.md](docs/plan.md) and [docs/building.md](docs/building.md).
+See [docs/spec.md](docs/spec.md), [docs/plan.md](docs/plan.md) and [docs/building.md](docs/building.md).
 
 ## Licence
 - MIT for everything outside `plugin/`. See [LICENSE](LICENSE).
