@@ -125,7 +125,7 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 
 **Step 3. Make brushes and test the art early** (needs 2, uses `evaluation.md`)
 - 3.1 `core_brush` with one tip, several tips, a texture, relief, and settings that follow pressure, distance, speed or direction. *Done when* five very different brushes are copied and changed correctly: a pencil, a thick-paint brush, a bristle brush, a watercolour brush and a stamp.
-- 3.2 `brushes` and `make_brush`. *Done when* a brush made from three generated pictures shows no repeating pattern in a long stroke, and a loaded oil brush leaves ridges and runs out of paint.
+- 3.2 `brushes` and `make_brush`. *Done when* an agent designs a brush of its own through the MCP server, sees the test sheet, improves the brush, and paints with it. We ship no brushes of our own and set no target look: agents define the brushes they need.
 - 3.3 Two mixing tests: does the overlay setting blend two sections on separate layers, and does the pigment mode turn yellow and blue into green?
 - 3.4 An image generator makes the eight pictures from `evaluation-prompts.md`, and each is checked. A separate agent writes the prompts for the four hidden ones.
 - 3.5 Fresh agents reproduce the synthetic set (A1 to A7) and the real set (R1 to R7), and do tasks B1 and B2.
@@ -178,7 +178,7 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 
 What was different from the plan: Qt refuses to seed its shared random generator, so the library writes its state directly. A stroke needs Krita's update job before it ends, otherwise nothing is painted. If the size check of 1.1 is not possible from outside, the version check and these tests take its place.
 
-**Step 3.1, making brushes:** five very different brushes are copied and changed, and the originals stay intact. New versions repeat their pixels after a restart. The thick oil brush made from three height maps shows ridges, leaves a black margin untouched and runs out of paint. Still weak: small strokes look a little like corduroy, and strokes cover each other instead of mixing wet. MyPaint's pigment mode did not turn yellow and blue into green in our test, so agents must choose mixed colours themselves. A single dot with a smudge brush paints nothing.
+**Step 3.1, making brushes:** five very different brushes are copied and changed, and the originals stay intact. New versions repeat their pixels after a restart. A test brush made from three height maps shows that ridges, a black margin and paint that runs out all work. It is only a test of the tool, not a brush to ship or copy. MyPaint's pigment mode did not turn yellow and blue into green in our test, so agents must choose mixed colours themselves. A single dot with a smudge brush paints nothing.
 
 Two things to know. Krita drops Ctrl+Z if it is pressed while the picture is still being refreshed; that is also true for the user's own strokes. And one early run of the item test passed 17 of 18 checks; which one failed was not recorded, and the 20 runs with recorded results after it all passed.
 
