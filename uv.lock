@@ -314,7 +314,7 @@ wheels = [
 [[package]]
 name = "krita-mcp"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "mcp" },
     { name = "pillow" },
@@ -327,7 +327,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "mcp", specifier = ">=1.10" },
+    { name = "mcp", specifier = ">=2.4,<3" },
     { name = "pillow", specifier = ">=11" },
 ]
 
