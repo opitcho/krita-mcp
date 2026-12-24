@@ -86,7 +86,7 @@ draw(doc="study.kra", layer="left/edge", replace=[1], brush={"name": "soft graph
 1. The server checks the points and sends one request over the socket.
 2. The core keeps a snapshot of the pixels of `left/edge`, for `undo` and in case something fails.
 3. It loads the brush's settings, applies `size` to a private copy, and leaves the brush selected in your Krita window alone.
-4. It passes a smooth curve through the points, with pressure and tilt blended along it.
+4. It passes a smooth curve through every point, with pressure and tilt blended along it. It uses a centripetal Catmull-Rom curve, which does not swing out when points are unevenly spaced. A stroke given as an SVG path skips this step: its curve is used exactly.
 5. The C++ library sends each curve to Krita as one pen stroke (`FreehandStrokeStrategy`) and waits until it is painted.
 6. The core stores the points and brush settings inside the `.kra` file, then returns the stroke numbers and the changed area.
 
@@ -127,6 +127,7 @@ draw(doc="study.kra", layer="right/edge", strokes=[
 ```
 Paints strokes in order. A point is `[x, y, pressure, tilt_x, tilt_y, milliseconds]`; only `x` and `y` are required. A stroke can have its own `brush`, `color`, `size`, `opacity` or `erase`, so one layer can mix brushes. `fill` paints a closed shape, and `soften` blurs its edge by that many pixels. For a watercolour wash, use a watercolour brush and wide strokes instead of `fill`. `copy` reuses strokes, moved, turned, scaled, mirrored or with another brush. `replace` takes stroke numbers or `"all"`; without it, strokes are added. Returns stroke numbers and the changed area.
 
+- **An exact curve:** points leave the shape between them to the core. To decide it exactly, give an SVG path instead: `{"path": "M 512 340 C 530 310, 570 310, 597 331", "pressure": [0.2, 0.6, 0.3]}`. It uses document pixels. The pressure values are spread evenly along its length; `tilt` and `time` work the same way. It can be filled, copied, replaced and animated like any other stroke.
 - **Corners:** the line curves smoothly through its points. Give the same point twice to make a sharp corner, or set `"straight": true` for straight lines.
 - **Staying inside a shape:** `inside` takes a list of points or the name of another layer. Paint outside it is dropped.
 - **Moving or resizing a group:** copy the layer onto itself with `replace="all"`. The strokes are painted again, so they stay sharp and can still be edited.
