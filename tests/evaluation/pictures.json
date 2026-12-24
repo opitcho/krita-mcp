@@ -1,0 +1,524 @@
+[
+ {
+  "id": "A1",
+  "file": "A1-oil-fruit-stall.png",
+  "width": 1536,
+  "height": 1024,
+  "why": "The only version. Four tyres of different sizes, three crates with the top one tipped, half a watermelon, light from the right. The strokes and the bare canvas read as thick oil.",
+  "does_not_match": [
+   "The tarpaulin reaches about three quarters of the width, not just right of centre.",
+   "The rain is drawn as thin, even lines over the paint, which looks more digital than painted.",
+   "The strokes are fairly even and small. Little paint is dragged wet into wet.",
+   "The left edge of the tarpaulin leaves the picture instead of being lost in the wall."
+  ],
+  "landmarks": [
+   {
+    "name": "peak of the tarpaulin, right",
+    "x": 0.7422,
+    "y": 0.2129
+   },
+   {
+    "name": "centre of the hole, largest tyre",
+    "x": 0.1758,
+    "y": 0.5977
+   },
+   {
+    "name": "centre of the hole, second tyre from the left",
+    "x": 0.3711,
+    "y": 0.6543
+   },
+   {
+    "name": "centre of the hole, third tyre from the left",
+    "x": 0.5638,
+    "y": 0.6104
+   },
+   {
+    "name": "centre of the hole, smallest tyre",
+    "x": 0.7038,
+    "y": 0.6455
+   },
+   {
+    "name": "watermelon, upper left tip of the cut face",
+    "x": 0.0716,
+    "y": 0.7598
+   },
+   {
+    "name": "watermelon, right tip of the cut face",
+    "x": 0.1973,
+    "y": 0.8574
+   },
+   {
+    "name": "top crate, highest corner",
+    "x": 0.8646,
+    "y": 0.3154
+   },
+   {
+    "name": "top crate, right corner of the rim",
+    "x": 0.9167,
+    "y": 0.4199
+   },
+   {
+    "name": "bottom crate, lower right corner",
+    "x": 0.9017,
+    "y": 0.6807
+   }
+  ]
+ },
+ {
+  "id": "A2",
+  "file": "A2-line-night-bus-4.png",
+  "width": 1086,
+  "height": 1448,
+  "why": "Four fingers on the case, the shoe that slipped off the heel is the clearest of the four versions, and the upper third is empty. Version 1 has only three fingers on the case. In version 2 the lines of the shoe are muddled. In version 3 the coat ends in lines that do not make sense between the legs.",
+  "does_not_match": [
+   "Two buttons are drawn, and nothing shows that one is missing.",
+   "The coat, arm and case are not one unbroken line. Two latches also interrupt the outline of the case.",
+   "The open mouth is a small filled area.",
+   "The window stops at the top right as well as at the lower right.",
+   "There are more short lines than the few long ones asked for, mainly in the hair and face."
+  ],
+  "landmarks": [
+   {
+    "name": "top of the cello case",
+    "x": 0.581,
+    "y": 0.3253
+   },
+   {
+    "name": "cello case, widest point on the right",
+    "x": 0.7376,
+    "y": 0.8481
+   },
+   {
+    "name": "mouth",
+    "x": 0.4742,
+    "y": 0.4959
+   },
+   {
+    "name": "upper coat button",
+    "x": 0.3803,
+    "y": 0.6105
+   },
+   {
+    "name": "lower coat button",
+    "x": 0.3711,
+    "y": 0.6954
+   },
+   {
+    "name": "centre of the mandarin",
+    "x": 0.2505,
+    "y": 0.73
+   },
+   {
+    "name": "hand on the case, tip of the second finger",
+    "x": 0.5691,
+    "y": 0.5283
+   },
+   {
+    "name": "toe of the shoe on the left",
+    "x": 0.035,
+    "y": 0.9807
+   },
+   {
+    "name": "toe of the shoe on the right",
+    "x": 0.5341,
+    "y": 0.982
+   },
+   {
+    "name": "window, middle of the rounded upper left corner",
+    "x": 0.07,
+    "y": 0.3094
+   }
+  ]
+ },
+ {
+  "id": "A3",
+  "file": "A3-pencil-portrait-4.png",
+  "width": 1122,
+  "height": 1402,
+  "why": "The clearest bend in the nose, visible construction lines across the brow and down the face, and a corrected outline behind the ear. Version 1 has only a faint corrected outline, versions 1 to 3 have a straighter nose.",
+  "does_not_match": [
+   "The head is turned to our right, not to our left. All four versions do this.",
+   "The shading is dense and very even, close to a photograph.",
+   "The hair almost touches the top edge.",
+   "The beard looks longer than two days."
+  ],
+  "landmarks": [
+   {
+    "name": "pupil of the near eye",
+    "x": 0.5143,
+    "y": 0.3474
+   },
+   {
+    "name": "pupil of the far eye",
+    "x": 0.7469,
+    "y": 0.3331
+   },
+   {
+    "name": "nose tip, rightmost point",
+    "x": 0.7237,
+    "y": 0.4465
+   },
+   {
+    "name": "centre of the near nostril",
+    "x": 0.6283,
+    "y": 0.4708
+   },
+   {
+    "name": "mouth corner, left",
+    "x": 0.5508,
+    "y": 0.567
+   },
+   {
+    "name": "mouth corner, right",
+    "x": 0.7353,
+    "y": 0.5549
+   },
+   {
+    "name": "top of the hearing aid",
+    "x": 0.1827,
+    "y": 0.3367
+   },
+   {
+    "name": "bottom of the ear lobe",
+    "x": 0.254,
+    "y": 0.5364
+   },
+   {
+    "name": "lowest point of the chin",
+    "x": 0.6373,
+    "y": 0.7097
+   },
+   {
+    "name": "lower end of the crease between the eyebrows",
+    "x": 0.6381,
+    "y": 0.3031
+   }
+  ]
+ },
+ {
+  "id": "A4",
+  "file": "A4-watercolour-football-pitch.png",
+  "width": 1774,
+  "height": 887,
+  "why": "The only version. Leaning goal without a net, rusty tower on four legs cut by the top edge, red chair in the lower right corner, hard-edged bloom on the left, strips left white.",
+  "does_not_match": [
+   "The paper grain is an even relief over the whole picture, which looks like a digital texture.",
+   "Houses and bushes stand at the horizon. The prompt does not ask for them.",
+   "The bloom reads as a cloud.",
+   "The poplars bloom only slightly into the sky.",
+   "The goal and tower have thin dark outlines."
+  ],
+  "landmarks": [
+   {
+    "name": "goal, upper left corner",
+    "x": 0.2074,
+    "y": 0.3405
+   },
+   {
+    "name": "goal, upper right corner",
+    "x": 0.4312,
+    "y": 0.4081
+   },
+   {
+    "name": "goal, left post at the water",
+    "x": 0.1719,
+    "y": 0.6336
+   },
+   {
+    "name": "goal, right post at the water",
+    "x": 0.4183,
+    "y": 0.5941
+   },
+   {
+    "name": "water tower, lower left edge of the tank",
+    "x": 0.6945,
+    "y": 0.1218
+   },
+   {
+    "name": "water tower, foot of the leftmost leg",
+    "x": 0.686,
+    "y": 0.4983
+   },
+   {
+    "name": "water tower, foot of the rightmost leg",
+    "x": 0.7948,
+    "y": 0.4938
+   },
+   {
+    "name": "chair, highest point of the back",
+    "x": 0.9402,
+    "y": 0.6798
+   },
+   {
+    "name": "chair, tip of the lower leg on the left",
+    "x": 0.7824,
+    "y": 0.8286
+   },
+   {
+    "name": "trunk of the tallest poplar at the water",
+    "x": 0.571,
+    "y": 0.4882
+   }
+  ]
+ },
+ {
+  "id": "A5",
+  "file": "A5-charcoal-stairwell.png",
+  "width": 1024,
+  "height": 1536,
+  "why": "The light comes from below as asked: the top of the handrail is dark and its underside is light. In version 2 the top of the handrail is light. The view down the shaft is also clearer.",
+  "does_not_match": [
+   "There are several fingerprints at the lower right, one of them complete and very sharp, like a stamp.",
+   "The bright patch at the bottom is a lit floor, not clearly untouched paper.",
+   "The bicycle and bucket have more outline than asked for.",
+   "About three quarters of the paper is dark, not two thirds."
+  ],
+  "landmarks": [
+   {
+    "name": "top of the wall hook",
+    "x": 0.7871,
+    "y": 0.2786
+   },
+   {
+    "name": "front wheel hub",
+    "x": 0.7715,
+    "y": 0.3926
+   },
+   {
+    "name": "rear wheel hub",
+    "x": 0.5635,
+    "y": 0.541
+   },
+   {
+    "name": "centre of the training wheel",
+    "x": 0.5381,
+    "y": 0.5918
+   },
+   {
+    "name": "front tip of the saddle",
+    "x": 0.6348,
+    "y": 0.4167
+   },
+   {
+    "name": "end of the handlebar grip",
+    "x": 0.5977,
+    "y": 0.36
+   },
+   {
+    "name": "centre of the pedal",
+    "x": 0.6963,
+    "y": 0.5456
+   },
+   {
+    "name": "centre of the bucket opening",
+    "x": 0.6904,
+    "y": 0.6432
+   },
+   {
+    "name": "handrail, upper left bend",
+    "x": 0.21,
+    "y": 0.5729
+   },
+   {
+    "name": "centre of the bright patch at the bottom of the shaft",
+    "x": 0.3369,
+    "y": 0.8301
+   }
+  ]
+ },
+ {
+  "id": "A6",
+  "file": "A6-ink-goats-3.png",
+  "width": 1254,
+  "height": 1254,
+  "why": "The strokes of the poles swell, split and run dry the most, and this picture tests exactly that. Five upright poles, three goats in the right places, about 85 percent empty paper.",
+  "does_not_match": [
+   "Five cross poles instead of six. No version has six.",
+   "The middle goat shows only one hind leg and the largest goat only three legs.",
+   "Three drops at the lower right instead of two; the third is tiny.",
+   "The rope knots have pale outlines, which a brush and ink cannot make.",
+   "The poles are dark grey more than black."
+  ],
+  "landmarks": [
+   {
+    "name": "large goat, tip of the right horn",
+    "x": 0.9115,
+    "y": 0.0359
+   },
+   {
+    "name": "large goat, nose",
+    "x": 0.8596,
+    "y": 0.126
+   },
+   {
+    "name": "middle goat, nose",
+    "x": 0.6005,
+    "y": 0.3884
+   },
+   {
+    "name": "middle goat, hind hoof",
+    "x": 0.3716,
+    "y": 0.6978
+   },
+   {
+    "name": "small goat, nose",
+    "x": 0.2209,
+    "y": 0.744
+   },
+   {
+    "name": "top right rope joint",
+    "x": 0.9187,
+    "y": 0.3405
+   },
+   {
+    "name": "top end of the leftmost pole",
+    "x": 0.3246,
+    "y": 0.5861
+   },
+   {
+    "name": "bottom end of the leftmost pole",
+    "x": 0.2592,
+    "y": 0.9274
+   },
+   {
+    "name": "bottom end of the rightmost pole",
+    "x": 0.7855,
+    "y": 0.8852
+   },
+   {
+    "name": "centre of the large ink drop",
+    "x": 0.9051,
+    "y": 0.9442
+   }
+  ]
+ },
+ {
+  "id": "A7",
+  "file": "A7-digital-tram-greenhouse.png",
+  "width": 1672,
+  "height": 941,
+  "why": "The only version. All the objects are there: tomatoes on the left, lettuce on the right, jars at different heights, mechanic, hen in the toolbox, spiral on the window, five bands of light on the floor.",
+  "does_not_match": [
+   "A bucket under the leak was added.",
+   "The window with the spiral is steamed up, but the bands of light are clearer on the floor than on the mechanic's back.",
+   "The surfaces are smooth in places, although brushwork is visible."
+  ],
+  "landmarks": [
+   {
+    "name": "centre of the spiral on the window",
+    "x": 0.4348,
+    "y": 0.3167
+   },
+   {
+    "name": "mechanic, tip of the nose",
+    "x": 0.5694,
+    "y": 0.4474
+   },
+   {
+    "name": "mechanic, heel of the boot",
+    "x": 0.4276,
+    "y": 0.7439
+   },
+   {
+    "name": "outer corner of the pipe elbow",
+    "x": 0.6435,
+    "y": 0.5005
+   },
+   {
+    "name": "hen, eye",
+    "x": 0.6567,
+    "y": 0.7333
+   },
+   {
+    "name": "toolbox, front lower right corner",
+    "x": 0.7159,
+    "y": 0.9532
+   },
+   {
+    "name": "largest jar, centre of the lid",
+    "x": 0.9312,
+    "y": 0.17
+   },
+   {
+    "name": "lowest tomato, centre",
+    "x": 0.073,
+    "y": 0.7673
+   },
+   {
+    "name": "front ceiling lamp, lowest point",
+    "x": 0.442,
+    "y": 0.0978
+   },
+   {
+    "name": "front pole, centre of the ring",
+    "x": 0.1226,
+    "y": 0.5505
+   }
+  ]
+ },
+ {
+  "id": "A8",
+  "file": "A8-animation-pelican.png",
+  "width": 2172,
+  "height": 724,
+  "why": "The bird is the same in all eight poses, with two round buttons, and pose 6 has five drops. Version 3 shows a different number of buttons between poses and lands beside the puddle, version 4 has a double row of buttons, version 2 has four drops in pose 6.",
+  "does_not_match": [
+   "Poses 3 to 6 overlap sideways by a few pixels, so they cannot be cut apart with straight vertical lines. All versions have this.",
+   "In pose 8 the puddle is still in front of the bird, so it looks ahead at it, not back.",
+   "The puddle moves along with the bird from pose to pose.",
+   "The tail is hard to see or missing in poses 4, 5 and 7."
+  ],
+  "landmarks": [
+   {
+    "name": "pose 1, tip of the beak",
+    "x": 0.0958,
+    "y": 0.5829
+   },
+   {
+    "name": "pose 2, tip of the beak",
+    "x": 0.2385,
+    "y": 0.6395
+   },
+   {
+    "name": "pose 3, tip of the beak",
+    "x": 0.3738,
+    "y": 0.3909
+   },
+   {
+    "name": "pose 3, toes of the back foot",
+    "x": 0.2385,
+    "y": 0.8039
+   },
+   {
+    "name": "pose 4, tip of the beak",
+    "x": 0.4968,
+    "y": 0.2693
+   },
+   {
+    "name": "pose 5, tip of the beak",
+    "x": 0.61,
+    "y": 0.3177
+   },
+   {
+    "name": "pose 6, tip of the beak",
+    "x": 0.7371,
+    "y": 0.587
+   },
+   {
+    "name": "pose 7, tip of the beak",
+    "x": 0.8485,
+    "y": 0.4599
+   },
+   {
+    "name": "pose 7, toes of the raised foot",
+    "x": 0.8494,
+    "y": 0.6436
+   },
+   {
+    "name": "pose 8, tip of the beak",
+    "x": 0.9581,
+    "y": 0.558
+   }
+  ]
+ }
+]
