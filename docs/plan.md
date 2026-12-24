@@ -47,13 +47,15 @@ krita-methods.md         The tools can't do this.  what the `krita` tool can cal
 
 The last page exists because `krita` accepts only listed methods, so the agent needs the list. It is generated from Krita's own API file.
 
-**A card for every brush.** Each card has one or two sentences (what it looks like, what it suits, what to avoid) and two pictures, both painted with our tools. The previews that come with Krita are not used. The first picture shows the brush in use: a small subject that suits it, such as a pear for thick paint, fur for a dry brush or a wet street for a wash, with the calls that painted it. The second shows the same brush under different settings, always in the same layout: light, medium and firm pressure, three sizes, low and full opacity, tilt, and a filled patch. An agent paints the example. A script paints the second picture through `draw`. Another agent looks at both and writes the text.
+**A card for every brush.** Each card has one or two sentences (what it looks like, what it suits, what to avoid) and three pictures, all painted with our tools. The previews that come with Krita are not used. The first picture shows the brush in use: a small subject that suits it, such as a pear for thick paint, fur for a dry brush or a wet street for a wash, with the calls that painted it. The second shows the same brush under different settings, always in the same layout: light, medium and firm pressure, three sizes, low and full opacity, tilt, and a filled patch. The third shows how the brush mixes, always with the same two colors: painted over another color, painted over itself two and five times, dragged from one color into another, used without new paint to blend an edge, and painted over thick paint. The text says what happens: whether it covers, tints, builds up, smears or picks up color, and whether it mixes only with its own layer. An agent paints the example. A script paints the other two through `draw`. Another agent looks at all three and writes the text.
 
 ```
 c) Pencil-3 Large 4B      pencil, paper texture on
 Wide, dark, grainy line. Good for shading and firm outlines. Too heavy for fine detail.
 [example: a wool sleeve, 24 strokes, with the calls]
 [picture: pressure 0.2 / 0.5 / 0.9 · size 5 / 15 / 40 · opacity 0.3 / 1 · tilt · patch]
+[mixing: over blue · 2 and 5 layers · yellow into blue · blending an edge · over thick paint]
+Builds up slowly, blue shows through. Does not smear or pick up color.
 ```
 
 **Brushes are described at three levels of detail:** the list of families, a page per family, and a full card per brush. Each level says what the next one contains and gives its path. The agent decides what to open, and how much. `brushes(search=...)` returns the matching lines, and `brushes(name=...)` returns a full card. A brush made with `make_brush` is added to its family in the same way.
