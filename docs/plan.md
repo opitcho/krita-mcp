@@ -1,6 +1,6 @@
 # Plan: let several agents draw in Krita through one MCP server
 
-We build an MCP server that lets agents draw, look, make brushes and animate in Krita. A small plugin inside Krita paints with Krita's own brush engines, through the same code that handles a pen tablet. Several agents can work at once because every call says which file, which layer and which agent it is for.
+We build an MCP server that lets agents draw, look, make brushes and animate in Krita. A small plugin inside Krita paints with Krita's own brush engines, through the same code that handles a pen tablet. Several agents can work at once because every call says which file and which section of the drawing it is for.
 
 A tool is an action an agent can call, such as `draw` or `view`. A brush is not a tool. It is one argument of `draw`, so 268 installed brushes add nothing to the tool list.
 
@@ -199,7 +199,7 @@ Three pieces do the work. The **server** checks arguments and paths and prepares
 **Draw**
 - `draw`: the plugin does this:
   1. `core_snapshot(layer, "keep")` stores the pixels for `undo`.
-  2. The plugin turns the points into a dense curve and prepares the brush settings.
+  2. The plugin turns the points into a smooth curve and prepares the brush settings.
   3. `core_paint(layer, brush, strokes)` paints each curve as one pen stroke.
   4. The plugin adds the strokes to the list stored in the `.kra`.
   A `fill` needs no pen, so the plugin paints it with Python. With `inside`, strokes are painted on a temporary layer and only the part inside the shape is copied.
