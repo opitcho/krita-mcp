@@ -76,7 +76,7 @@ BRUSHES = {
     "d) Ink-8 Sumi-e": dict(
         how=dict(s=26, p=0.8, thin=0.35), sheet=60,
         what="A line made of separate hairs. Light strokes are thin and solid, strong ones split into streaks and grain.",
-        sets="Pressure spreads the hairs: one thin line at 0.2, several loose streaks at 0.9. `size` gives a much thinner line than the number says: size 60 at pressure 0.6 is a few pixels wide. Tilt does nothing.",
+        sets="Pressure spreads the hairs: one thin line at 0.2, several loose streaks at 0.9. `size` gives a much thinner line than the number says: size 60 at pressure 0.6 is roughly 15 pixels wide. Tilt does nothing.",
         mix="Covers where a hair touches; gaps between the hairs stay open. It picks up no paint from below.",
         good="expressive strokes, fur, dry grass", weak="outlines look fuzzy at medium pressure"),
     "d) Ink pen (mypaint)": dict(

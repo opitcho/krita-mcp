@@ -27,11 +27,34 @@ def draw(name, s=56, d=14, p=.8, dark=.8, tilt=None, o=1, ink=.9, step=.72, pass
 
 
 BRUSHES = {
-    "e) Marker Chisel Smooth": dict(how=dict(tilt=60, s=60, d=50, step=.6, down=True), sheet=60),
-    "e) Marker Details": dict(how=dict(s=50, d=12), sheet=20),
-    "e) Marker Dry": dict(how=dict(tilt=60, s=50, d=11, step=.62, p=.9, dark=.9, ink=1), sheet=35),
-    "e) Marker Medium (mypaint)": dict(how=dict(s=44, d=9, p=1, dark=1, ink=1, step=.5, passes=3), sheet=20),
-    "e) Marker Plain (mypaint)": dict(how=dict(s=44, d=9, p=.8, dark=.8), sheet=36),
+    "e) Marker Chisel Smooth": dict(
+        how=dict(tilt=60, s=60, d=50, step=0.6, down=True), sheet=60,
+        what="A flat, wide nib. Tilted to the side it gives broad strokes downwards and thin ones sideways. With an upright pen it gives a thin line.",
+        sets="Tilt is the main control. At tilt 0 the line is about a tenth of `size`; at `tilt_x` 60 the nib is as wide as it gets, and the direction of the stroke decides how much of it shows. Pressure changes how dark the paint is, not the width.",
+        mix="At tilt 0, as on this sheet, it leaves thin yellow lines that cover blue well. Layers get darker. It picks up no paint from below.",
+        good="lettering, broad vertical bands", weak="broad strokes show fine cross lines"),
+    "e) Marker Details": dict(
+        how=dict(s=50, d=12), sheet=20,
+        what="A smooth, solid line with a round, slightly soft edge.",
+        sets="Pressure changes how dark the paint is and, a little, the width: pale at 0.2, solid at 0.9. Tilt does nothing.",
+        mix="Covers well at pressure 0.6. Two layers are solid. It picks up no paint from below.",
+        good="outlines and even fills with one brush", weak="no texture, no visible overlaps at high pressure"),
+    "e) Marker Dry": dict(
+        how=dict(tilt=60, s=50, d=11, step=0.62, p=0.9, dark=0.9, ink=1), sheet=35,
+        what="A flat, see-through band with straight ends. Overlaps stay visible as darker stripes.",
+        sets="Pressure changes how dark the paint is: nothing at 0.2, pale at 0.5, dark at 0.9. The width stays the same. On the sheet, tilt changes almost nothing.",
+        mix="Covers little at pressure 0.6: the colour below shines through. Five layers of one colour are nearly solid. It picks up no paint from below.",
+        good="coloured areas that look like felt pen", weak="invisible below pressure 0.3"),
+    "e) Marker Medium (mypaint)": dict(
+        how=dict(s=44, d=9, p=1, dark=1, ink=1, step=0.5, passes=3), sheet=20,
+        what="A pale, see-through band with soft edges. It takes up colour from what lies below.",
+        sets="Pressure changes nearly nothing. The paint stays pale even at `opacity` 1; the example paints every stroke three times. Tilt does nothing.",
+        mix="Mixes: yellow over blue turns grey-green, and it carries blue a little way out of the blue area. Even five layers stay pale.",
+        good="soft tints, colours that run into each other", weak="cannot make dark lines"),
+    "e) Marker Plain (mypaint)": dict(
+        how=dict(s=44, d=9, p=0.8, dark=0.8), sheet=36,
+        what="A see-through band with straight ends and fine stripes across it.",
+        sets="Pressure changes how dark the paint is: pale at 0.2, dark at 0.9. The width stays the same. Tilt does nothing.",
+        mix="Covers about half at pressure 0.6. Layers get darker, five are nearly solid. It picks up no paint from below.",
+        good="coloured areas with visible strokes", weak="curves show fine rays at large sizes"),
 }
-for b in BRUSHES.values():
-    b.update(what="", sets="", mix="", good="", weak="")

@@ -66,7 +66,7 @@ BRUSHES = {
     "b) Basic-5 Size": dict(
         how=dict(base=34, form=34, stem=15), sheet=40,
         what="A solid line that swells with pressure. The edge is hard.",
-        sets="Pressure changes only the width: a hairline at 0.2, nearly the full size at 0.9. At 0.6 it has about a third of the full width. Tilt does nothing.",
+        sets="Pressure changes only the width: a hairline at 0.2, nearly the full size at 0.9. At 0.6 it has less than half of the full width. Tilt does nothing.",
         mix="Covers completely, also thick paint. It picks up no paint from below.",
         good="tapered lines, stems, clean shapes", weak="shading shows as separate stripes"),
     "b) Basic-5 Size Opacity": dict(
