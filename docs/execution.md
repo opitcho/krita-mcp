@@ -6,14 +6,14 @@ How `plan.md` gets built: what the code looks like, in which order it is written
 
 Each has a default. The build uses the default until Oscar answers.
 
-- **Q2. May agents save a drawing without being asked?** *Default:* yes for files they created. For files you made, only when you ask. The previous version is always kept.
-- **Q3. When does the old Krita server go away?** Another session still draws with it. Both can be installed at the same time, because they use different names and connections. *Default:* it stays until step 5 has passed, and is switched off only after you agree.
 - **Q4. What do the five art studies copy, and how many rounds do they get?** *Default:* Codex generates the five references, you can replace any of them, and each study gets at most three rounds of fixes before you judge it.
 - **Q5. Does the code go on GitHub?** *Default:* no, it stays on this Mac.
 
 ## Decided
 
 - **Q1, 24 December 2026.** Agents work in their own, separate Krita while we build. Once step 5 has passed, they work in Oscar's Krita window, so that he and the agents can draw together.
+- **Q2, 24 December 2026.** Agents may save files they created without asking. They save Oscar's own files only when he asks. The previous version is always kept.
+- **Q3, 24 December 2026.** After step 5, the new server simply replaces the old one, in one restart of Krita.
 
 ## What was checked on this Mac (24 December 2026)
 
@@ -134,7 +134,7 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - 5.2 Claude Code and Codex in the same drawing
 - 5.3 A subagent is stopped halfway and the parent continues
 - 5.4 One hour of mixed calls without a crash, a lost stroke or growing memory
-- **Gate 3:** the plugin may go into your own Krita (Q1).
+- **Gate 3:** swap the old server for the new one in your own Krita.
 
 **Step 6. Animation** (needs 2, can run beside 4 and 5)
 - 6.1 Poses, bend and parent, first as numbers in fast tests
@@ -146,7 +146,6 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - 7.1 The skill pages, from notes taken since step 3
 - 7.2 `install.sh`, tried on a clean test Krita
 - 7.3 A fresh agent with your target picture and clip
-- 7.4 Switch off the old server, after you agree (Q3)
 
 ## What is needed from Oscar
 
