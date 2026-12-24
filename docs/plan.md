@@ -92,6 +92,13 @@ Step 6 makes corrections possible. To replace stroke 1, the core clears the laye
 
 ## The tools
 
+- **Files:** `open`, `save`. Open or create a drawing, save it, or export a PNG, GIF or video.
+- **Draw:** `draw`, `strokes`, `undo`. Paint strokes, read back existing strokes, take back changes.
+- **See:** `view`. Get a picture of the drawing, with a grid or a reference beside it if wanted.
+- **Brushes:** `brushes`, `make_brush`. Find a brush, or make a new one.
+- **Animate:** `animate`. Turn a drawing into frames.
+- **Organise:** `claim`, `krita`. Take ownership of a layer, or call one of Krita's own functions.
+
 **The rule:** a tool exists only when the `krita` tool cannot already do the job. `krita` calls functions Krita offers to plugins: layer order and opacity, masks, selections, filters, text, shapes, placing a picture. The other ten add what is missing there: real pen strokes, stored strokes, undo per layer, pictures with a grid or reference, brush making, movement, ownership, and safe opening and saving.
 
 ### Files
@@ -169,15 +176,13 @@ animate(doc="study.kra", agent="lead",
 ```
 Turns a drawing into frames. A part is a set of layers that move together. A pose says where it ends up, with `turn` in degrees, `move` in pixels and `scale`, starting at frame `at` and taking `take` frames. `bend` makes the movement grow from the first point to the second, so the part bends instead of turning as a stiff piece. A swap shows one layer in place of another for some frames. Returns a strip of the new frames.
 
-### Work together
+### Organise
 
 ```python
 claim(doc, layer, agent, take_from=None)
 claim(doc="study.kra", layer="left", agent="lead", take_from="left-artist")
 ```
 Makes `agent` the owner of a layer, or of a folder and everything in it. If it already has an owner, `take_from` must name that owner. `agent=None` releases it. Returns the owner.
-
-### Krita's own functions
 
 ```python
 krita(doc, agent, calls)
@@ -186,6 +191,46 @@ krita(doc="study.kra", agent="lead", calls=[
     {"on": "layer:left/shade", "do": "setOpacity", "args": [180]}])
 ```
 Calls functions from Krita's Python API by name: layer order, opacity, blend mode, masks, selections, filters, vector shapes, text, sound, and placing pictures. `krita-methods.md` in the skill lists them, with short examples such as placing a reference or making white transparent. A later call can use an earlier result as `"$0"`. The core accepts only methods listed in `krita-methods.md`, so this is not a way to run code. It refuses window and application methods and paths outside the drawing folder. Returns each result.
+
+## How each tool is implemented
+
+Three pieces do the work. The **server** checks arguments and paths and prepares pictures. The **plugin** (Python, inside Krita) checks ownership, keeps the stored strokes, and calls Krita's Python functions. The **C++ library** is called only where Python is not enough.
+
+**Files**
+- `open`: the server checks the path. The plugin calls `createDocument` or `openDocument`, shows the file in a Krita window, and loads the strokes and owners stored in it. No C++.
+- `save`: the server copies the previous version. The plugin waits until painting is done, then calls `saveAs` or `exportImage` with dialogs turned off. For video, it exports one PNG per frame and the server runs `ffmpeg`. No C++.
+
+**Draw**
+- `draw`: the plugin checks the owner, then:
+  1. `core_snapshot(layer, "keep")` stores the pixels for `undo`.
+  2. The plugin turns the points into a dense curve and prepares the brush settings.
+  3. `core_paint(layer, brush, strokes)` paints each curve as one pen stroke.
+  4. The plugin adds the strokes to the list stored in the `.kra`.
+  A `fill` needs no pen, so the plugin paints it with Python. With `inside`, strokes are painted on a temporary layer and only the part inside the shape is copied.
+- `strokes`: the plugin returns the stored list. No C++.
+- `undo`: `core_snapshot(layer, "restore", id)` puts the pixels back, and the plugin removes those strokes from the list.
+
+**See**
+- `view`: the plugin reads the finished pixels from Krita. For a choice of layers, it uses a temporary copy of the file, so nothing changes on screen. The server adds the grid or the reference and reads the colours. No C++.
+
+**Brushes**
+- `brushes`: the plugin lists Krita's brushes and reads their settings with `Preset.toXML`. The server adds the card from the skill. No C++.
+- `make_brush`: the server prepares the pictures. The plugin copies the base brush, puts in the pictures and settings, and writes a brush file. `core_import(file, "brush")` adds it to Krita. `core_paint` then paints the test sheet in a hidden file.
+
+**Animate**
+- `animate`: the server moves the stored points for each pose. For every frame that changes, `core_frame(layer, frame, "add")` creates the frame and `core_paint` paints the moved strokes on it.
+
+**Organise**
+- `claim`: the plugin keeps a list of layers and owners. Every changing call is checked against it. No C++.
+- `krita`: the plugin looks each function up in the allowed list and calls it. If a call changes pixels, `core_snapshot` is taken first, so `undo` works here too.
+
+**So the C++ library has four functions, each used by few tools:**
+- `core_paint`: `draw`, `make_brush`, `animate`
+- `core_snapshot`: `draw`, `undo`, `animate`, `krita`
+- `core_frame`: `animate`, and `draw` when it is given a frame
+- `core_import`: `make_brush`
+
+`open`, `save`, `strokes`, `view`, `brushes` and `claim` need no C++, so they can be built without waiting for it.
 
 ## Making your own brush
 
