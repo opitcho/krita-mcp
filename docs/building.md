@@ -23,5 +23,5 @@ We compile only our own small library, against the headers of the matching Krita
 The core stays off until it is rebuilt for the new version.
 
 ## If this fails
-1. Build all of Krita once, to get matching headers and libraries.
-2. Otherwise, fall back to a Python-only plugin.
+1. Build our own copy of Krita 5.3 from the same source, with the library included. Agents then draw in that copy.
+2. If that fails too, use Python only, without tilt, speed or positions finer than one pixel. Ask the user before accepting this.

@@ -111,6 +111,7 @@ draw(doc="study.kra", layer="left/edge", replace=[1], brush={"name": "soft graph
     {"n": 0, "order": 41, "frame": 0, "painter": "krita", "brush": "soft graphite@1",
      "seed": 90211, "size": 7, "color": "#2b2b2b", "curve": 1,
      "points": [[512, 340, 0.2], [548, 322.5, 0.6], [597, 331, 0.3]]}]}},
+ "layers": {"{8f2c...}": {"pixels": "checksum after our last call"}},
  "brushes": {"soft graphite@1": {"krita": "every Krita setting of this version"}}}
 ```
 `order` counts strokes across the whole file, so a layer shared by two sections can be repainted in the right order.
@@ -184,7 +185,7 @@ Takes back the last calls that changed the pixels of this layer. It restores the
 view(doc, area=None, layers=None, frames=None, grid=None, beside=None, colors=None)
 view(doc="study.kra", layers=["left", "reference"], grid=50)
 ```
-Returns a picture. `area` zooms in on `[x, y, width, height]`. `layers` shows only those layers or folders. `frames` returns several animation frames side by side. `grid` adds numbered lines at that spacing. `beside` puts a reference picture next to the drawing at the same scale. `colors` takes a list of points and returns the exact colour at each one. It also returns the area shown and the scale. The numbered lines are drawn after the picture is scaled, so they stay readable.
+Returns a picture. `area` zooms in on `[x, y, width, height]`. `layers` shows only those layers or folders. `frames` takes a list such as `[0, 12, 18]` and returns those frames side by side. `grid` adds numbered lines at that spacing. `beside` puts a reference picture next to the drawing at the same scale. `colors` takes a list of points and returns the exact colour at each one. It also returns the area shown and the scale. The numbered lines are drawn after the picture is scaled, so they stay readable.
 
 ### Brushes
 
@@ -211,7 +212,7 @@ animate(doc="study.kra",
         poses=[{"part": "arm", "at": 12, "turn": 15, "take": 6}, {"part": "arm", "at": 30, "turn": 0, "take": 8}],
         swaps=[{"show": "mouth/open", "instead_of": "mouth/closed", "at": 20, "for": 4}])
 ```
-Turns a drawing into frames. A part is a set of layers that move together. A pose says where it ends up, with `turn` in degrees, `move` in pixels and `scale`, starting at frame `at` and taking `take` frames. `bend` makes the movement grow from the first point to the second, so the part bends instead of turning as a stiff piece. A part with a `parent` follows it: when the arm turns, the hand and its pivot move along. A swap shows one layer in place of another for some frames. It does this with blank frames, because Krita cannot hide a layer for part of an animation. Returns a strip of the new frames.
+Turns a drawing into frames. A part is a set of layers that move together. A pose says where it ends up, with `turn` in degrees (positive is clockwise), `move` in pixels and `scale`, starting at frame `at` and taking `take` frames. The movement starts and ends gently. `bend` makes the movement grow from the first point to the second, so the part bends instead of turning as a stiff piece. A part with a `parent` follows it: when the arm turns, the hand and its pivot move along. A swap shows one layer in place of another for some frames. It does this with blank frames, because Krita cannot hide a layer for part of an animation. Returns a strip of the new frames.
 
 ### Organise
 
@@ -235,7 +236,7 @@ Three pieces do the work. The **server** checks arguments and paths and prepares
 - `draw`: the plugin does this:
   1. It finds or creates the layer, and turns the points into a smooth curve.
   2. `core_paint(job)` starts painting on a hidden copy of the layer and returns at once.
-  3. A timer calls `core_place(job_id)` until the paint is done and you are not drawing. The result is then placed as one undoable step.
+  3. A timer calls `core_place(job_id)` until the paint is done and you are not drawing. `core_snapshot` keeps the old pixels for `undo`, and the result is placed as one undoable step.
   4. The plugin adds the strokes to the list stored in the `.kra`.
   A `fill` needs no pen, so the core paints it as a plain shape on the same hidden copy. `inside` becomes a Krita selection on that copy.
 - `strokes`: the plugin returns the stored list. No C++.
