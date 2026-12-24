@@ -4,3 +4,4 @@ third_party/
 __pycache__/
 *.dylib
 .DS_Store
+plugin/lib/generated/

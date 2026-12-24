@@ -1,0 +1,73 @@
+---
+name: krita-drawing
+description: How to draw, paint, make brushes and animate in Krita through the krita-mcp server. Use when a task asks for a drawing, painting, sketch, brush or animation in Krita, or for a change to a .kra file.
+license: MIT
+compatibility: Needs the krita-mcp server and Krita 5.3.5.
+---
+
+# Drawing in Krita
+
+You draw with strokes: lists of points with pressure, painted by Krita's own brush engines. Every group of strokes has a name, is stored in the drawing, and can be changed later.
+
+This page says what exists. The other pages say more about one part each.
+
+| Page | Question it answers |
+|---|---|
+| [brushes/index.md](brushes/index.md) | Which kinds of brush are there? The 20 families and the names of all brushes |
+| `brushes/<family>.md` | Which one in that family? One line for each brush, one picture that compares them. *To be written* |
+| `brushes/<family>/<brush>.md` | Is this the right one? The full card. *To be written* |
+| [make-a-brush.md](make-a-brush.md) | None of them fits. How do I make one? |
+| [brush-settings.md](brush-settings.md) | Which setting changes what? |
+| [animate.md](animate.md) | How do I make it move? |
+| [krita-methods.md](krita-methods.md) | The other tools cannot do this. What can `krita` call? |
+
+## The tools
+
+| Tool | What it does |
+|---|---|
+| `open` | Opens or creates a drawing and lists its layers. Without a name, lists the open drawings |
+| `save` | Saves the drawing, or exports a PNG, GIF or MP4 |
+| `draw` | Paints strokes, fills and images in a section |
+| `edit` | Moves, scales, turns, crops, masks or groups what is already there |
+| `strokes` | Returns the stored strokes of a section |
+| `undo` | Takes back the last calls on one layer |
+| `view` | Returns a picture of the drawing or a part of it |
+| `brushes` | Finds a brush, or returns its card and settings |
+| `make_brush` | Makes a new brush from another one, with your own tip, texture and settings |
+| `animate` | Turns a drawing into frames |
+| `krita` | Calls Krita's own functions: layer order, opacity, masks, filters, text |
+
+The description of each tool has all its arguments and an example.
+
+## Sections and names
+
+- A section is a named group of strokes, such as `left/edge`: the layer `edge` in the folder `left`. `draw` creates both if they are missing.
+- Later calls use the same name to replace, copy, move, hide, undo or animate the group. A folder name means everything inside it.
+- A name says what the section is, not who drew it or in what order. Another agent, or a person in Krita's layer list, finds the way by these names.
+
+## Looking and correcting
+
+- `view(area=...)` zooms in. `grid` draws numbered lines on the returned picture only. The numbers are document pixels, the same numbers that `points` uses.
+- `view(beside="images/reference.png")` puts a reference next to the drawing at the same scale. `colors` returns the exact colour at the points you give.
+- `draw` returns the numbers of the new strokes. `draw(replace=[1], ...)` replaces stroke 1 and leaves the others as they are. A number is never used twice.
+- `strokes` says `in_sync: false` when somebody changed the layer by hand. Single strokes cannot be replaced then, but new ones can be added.
+- One call is one step for `undo`, however many strokes it has.
+
+**To be written from experience:** a worked example of look, draw, look again and correct, with the pictures of each step.
+
+## Working with others
+
+- Calls on the same drawing are handled one after the other. All strokes of a call appear, or none.
+- The server does not check who draws where. Each agent keeps to the sections it was given.
+- `undo` works on one layer, so it does not take back what others did elsewhere.
+- A person can draw in the same window. `view(changes=True)` shows what they changed. `view(wait=True)` answers when they press **Send to agent**.
+
+**To be written from experience:** how work was split between agents so that the parts match.
+
+## Files
+
+Pictures are saved in `images/`, in the drawing folder, and tools take the file name, such as `"images/leaf.png"`. PNG, JPEG and WebP are accepted. Files outside the drawing folder are refused.
+
+## Drawing well
+
+**To be written from experience**, after the first test pictures. Nothing here yet, on purpose: this part will hold only what worked in finished drawings.

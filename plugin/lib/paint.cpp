@@ -1,0 +1,386 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// core_paint starts painting on a hidden copy of a layer. core_place puts the result in the drawing.
+#include "core.h"
+
+#include <QElapsedTimer>
+#include <QImage>
+#include <QMap>
+#include <QPainter>
+#include <QPainterPath>
+#include <QtMath>
+#include <QRandomGenerator>
+#include <cstring>
+#include <random>
+#include <type_traits>
+
+#include <KisAsynchronousStrokeUpdateHelper.h>
+#include <KisFreehandStrokeInfo.h>
+#include <KisResourceModel.h>
+#include <KisResourceTypes.h>
+#include <KoCanvasResourceProvider.h>
+#include <KoCanvasResourcesIds.h>
+#include <KoColor.h>
+#include <KoCompositeOpRegistry.h>
+#include <freehand_stroke.h>
+#include <kis_gaussian_kernel.h>
+#include <kis_paint_information.h>
+#include <kis_paint_layer.h>
+#include <kis_painter.h>
+#include <kis_paintop_preset.h>
+#include <kis_paintop_settings.h>
+#include <kis_resources_snapshot.h>
+#include <kis_surrogate_undo_adapter.h>
+#include <kis_pixel_selection.h>
+#include <kis_selection.h>
+#include <kis_transaction.h>
+#include <kis_undo_adapter.h>
+#include <kundo2command.h>
+#include <commands/kis_image_commands.h>
+
+namespace {
+
+struct Job {
+    QString doc, layer;
+    int frame = 0;
+    int seen = 0;              // state of the real layer when the copy was made
+    QJsonObject json;          // kept, to paint again if the real layer changes
+    KisImageSP hidden;
+    KisPaintLayerSP copy;
+    KisSelectionSP inside;     // null: paint everywhere
+    QRect only;                // empty: the whole layer. Otherwise only this area changes
+    int next = 0;              // the first item that was not handed to Krita yet
+};
+
+QMap<int, Job> jobs;
+QMap<int, KisPaintDeviceSP> snapshots;     // pixels from before each placed job, for undo
+int lastJob = 0, lastSnapshot = 0;
+
+// A hidden image may only be deleted when Krita has stopped painting on it.
+QList<Job> stopped;
+void sweep()
+{
+    for (int i = stopped.size() - 1; i >= 0; --i)
+        if (stopped[i].hidden->isIdle()) stopped.removeAt(i);
+}
+void stop(int id) { if (jobs.contains(id)) stopped << jobs.take(id); }
+
+// Krita takes the random numbers of a stroke, such as the place of the paper grain, from Qt's shared
+// generator when the stroke is created. Qt refuses to seed that generator, so its state is written
+// directly. The user's own strokes stay random, because it gets a fresh state right after.
+void setSharedRandom(quint32 seed)
+{
+    static_assert(std::is_trivially_copyable<std::mt19937>::value, "the state must be plain data");
+    QRandomGenerator *shared = QRandomGenerator::global();
+    const QRandomGenerator fresh(seed);
+    memcpy(static_cast<void *>(shared), &fresh, sizeof(QRandomGenerator));
+}
+
+KisPaintOpPresetSP presetNamed(const QString &name)
+{
+    static QMap<QString, KisPaintOpPresetSP> cache;
+    if (!cache.contains(name)) {
+        KisResourceModel model(ResourceType::PaintOpPresets);
+        for (const QString &n : {name, QString(name).replace(' ', '_'), QString(name).replace('_', ' ')}) {
+            const auto found = model.resourcesForName(n);
+            if (!found.isEmpty()) { cache[name] = found.first().dynamicCast<KisPaintOpPreset>(); break; }
+        }
+    }
+    need(cache.value(name), "there is no brush with this name");
+    return cache.value(name)->clone().dynamicCast<KisPaintOpPreset>();
+}
+
+void paintStroke(Job &job, const QJsonObject &s)
+{
+    KisPaintOpPresetSP preset = presetNamed(s["preset"].toString());
+    preset->settings()->setPaintOpSize(s["size"].toDouble());
+
+    const KoColorSpace *cs = job.hidden->colorSpace();
+    KoCanvasResourceProvider provider;                   // ours, not the one of the user's window
+    provider.setForegroundColor(KoColor(QColor(s["color"].toString()), cs));
+    provider.setBackgroundColor(KoColor(Qt::white, cs));
+    provider.setResource(KoCanvasResource::Opacity, s["opacity"].toDouble(1) * preset->settings()->paintOpOpacity());
+    provider.setResource(KoCanvasResource::CurrentEffectiveCompositeOp,
+                         s["erase"].toBool() ? COMPOSITE_ERASE : preset->settings()->paintOpCompositeOp());
+    provider.setResource(KoCanvasResource::EraserMode, s["erase"].toBool());
+    provider.setResource(KoCanvasResource::EffectiveZoom, 1.0);
+
+    KisResourcesSnapshotSP resources = new KisResourcesSnapshot(job.hidden, job.copy, &provider, nullptr, {job.copy}, preset);
+
+    if (job.inside) resources->setSelectionOverride(job.inside);
+    setSharedRandom(quint32(s["seed"].toDouble()));
+    auto *strategy = new FreehandStrokeStrategy(resources, new KisFreehandStrokeInfo(), kundo2_noi18n("agent"));
+    setSharedRandom(QRandomGenerator::system()->generate());
+
+    QVector<KisPaintInformation> pens;
+    for (const auto &v : s["pens"].toArray()) {
+        const QJsonArray p = v.toArray();
+        pens << KisPaintInformation(QPointF(p[0].toDouble(), p[1].toDouble()), p[2].toDouble(),
+                                    p[3].toDouble(), p[4].toDouble(), 0, 0, 1, p[5].toDouble(), 0);
+    }
+    need(!pens.isEmpty(), "a stroke needs at least one point");
+    KisStrokeId id = job.hidden->startStroke(strategy);
+    if (pens.size() == 1) job.hidden->addJob(id, new FreehandStrokeStrategy::Data(0, pens[0]));
+    for (int i = 1; i < pens.size(); ++i)
+        job.hidden->addJob(id, new FreehandStrokeStrategy::Data(0, pens[i - 1], pens[i]));
+    // Krita renders brush marks in the background. This asks for the last ones before the stroke ends.
+    job.hidden->addJob(id, new KisAsynchronousStrokeUpdateHelper::UpdateData(true));
+    job.hidden->endStroke(id);
+}
+
+// Puts a finished picture of one item on the copy, through the mask.
+void stamp(Job &job, KisPaintDeviceSP from, const QJsonObject &o)
+{
+    const QRect area = from->exactBounds() & job.hidden->bounds();
+    if (area.isEmpty()) return;
+    KisPainter painter(job.copy->paintDevice());
+    if (job.inside) painter.setSelection(job.inside);
+    painter.setOpacityF(o["opacity"].toDouble(1));
+    painter.setCompositeOpId(o["blend"].toString("normal"));
+    painter.bitBlt(area.topLeft(), from, area);
+}
+
+void paintFill(Job &job, const QJsonObject &o)
+{
+    QPainterPath path;
+    path.setFillRule(Qt::WindingFill);
+    for (const auto &contour : o["contours"].toArray()) {
+        QPolygonF polygon;
+        for (const auto &p : contour.toArray()) polygon << QPointF(p.toArray()[0].toDouble(), p.toArray()[1].toDouble());
+        path.addPolygon(polygon);
+        path.closeSubpath();
+    }
+    KisPaintDeviceSP shape = new KisPaintDevice(job.copy->paintDevice()->colorSpace());
+    KisPainter painter(shape);
+    painter.setFillStyle(KisPainter::FillStyleForegroundColor);
+    painter.setPaintColor(KoColor(QColor(o["color"].toString()), shape->colorSpace()));
+    painter.setAntiAliasPolygonFill(true);
+    painter.fillPainterPath(path);
+    painter.end();
+    const double soften = o["soften"].toDouble();
+    if (soften > 0) {
+        const int m = qCeil(soften * 2) + 2;
+        KisGaussianKernel::applyGaussian(shape, shape->exactBounds().adjusted(-m, -m, m, m), soften, soften, QBitArray(), nullptr);
+    }
+    stamp(job, shape, o);
+}
+
+void paintImage(Job &job, const QJsonObject &o)
+{
+    QImage png(o["png"].toString());
+    need(!png.isNull(), "the picture cannot be read");
+    const QJsonArray m = o["matrix"].toArray();
+    need(m.size() == 6, "a matrix has six numbers");
+    QTransform t(m[0].toDouble(), m[1].toDouble(), m[2].toDouble(), m[3].toDouble(), m[4].toDouble(), m[5].toDouble());
+    // Qt skips pixels when it shrinks a lot, so the picture is first made smaller by averaging.
+    const double sx = std::hypot(t.m11(), t.m12()), sy = std::hypot(t.m21(), t.m22());
+    need(sx > 0 && sy > 0, "the picture would have no size");
+    if (sx < 1 || sy < 1) {
+        const QSize small(qMax(1, qRound(png.width() * qMin(1.0, sx))), qMax(1, qRound(png.height() * qMin(1.0, sy))));
+        t = QTransform::fromScale(double(png.width()) / small.width(), double(png.height()) / small.height()) * t;
+        png = png.scaled(small, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    }
+    const QRect area = t.mapRect(QRectF(png.rect())).toAlignedRect() & job.hidden->bounds();
+    if (area.isEmpty()) return;
+    QImage placed(area.size(), QImage::Format_ARGB32_Premultiplied);
+    placed.fill(Qt::transparent);
+    QPainter q(&placed);
+    q.setRenderHints(QPainter::SmoothPixmapTransform | QPainter::Antialiasing);
+    q.translate(-area.topLeft());
+    q.setTransform(t, true);
+    q.drawImage(0, 0, png);
+    q.end();
+    KisPaintDeviceSP device = new KisPaintDevice(job.copy->paintDevice()->colorSpace());
+    device->convertFromQImage(placed.convertToFormat(QImage::Format_ARGB32), nullptr, area.x(), area.y());
+    stamp(job, device, o);
+}
+
+// Hands items to Krita for a few milliseconds, so that the window never freezes.
+// Fills and pictures wait until the strokes before them are finished. Returns true when all is painted.
+bool feed(Job &job)
+{
+    const QJsonArray items = job.json["items"].toArray();
+    QElapsedTimer clock;
+    clock.start();
+    while (job.next < items.size() && clock.elapsed() < 12) {
+        const QJsonObject o = items[job.next].toObject();
+        const QString kind = o["kind"].toString();
+        if (kind == "stroke") {
+            paintStroke(job, o);
+        } else {
+            if (!job.hidden->isIdle()) return false;
+            if (kind == "fill") paintFill(job, o);
+            else if (kind == "image") paintImage(job, o);
+            else need(false, "unknown kind of item");
+        }
+        ++job.next;
+    }
+    return job.next == items.size() && job.hidden->isIdle();
+}
+
+// Dark means paint.
+KisSelectionSP readMask(const QString &path, KisImageSP image)
+{
+    QImage mask = QImage(path).convertToFormat(QImage::Format_Grayscale8);
+    need(!mask.isNull(), "the mask cannot be read");
+    need(mask.size() == image->size(), "the mask must have the size of the document");
+    mask.invertPixels();
+    KisSelectionSP selection = new KisSelection();
+    for (int y = 0; y < mask.height(); ++y)
+        selection->pixelSelection()->writeBytes(mask.constScanLine(y), 0, y, mask.width(), 1);
+    selection->updateProjection();
+    return selection;
+}
+
+void start(Job &job)
+{
+    KisImageSP image = imageOf(job.doc);
+    KisPaintDeviceSP real = nodeOf(image, job.layer)->paintDevice();
+    const QJsonArray only = job.json["area"].toArray();
+    if (only.size() == 4) job.only = QRect(only[0].toInt(), only[1].toInt(), only[2].toInt(), only[3].toInt());
+    KisPaintDeviceSP device;
+    const bool clear = job.json["clear"].toBool();
+    if (clear && job.only.isEmpty()) {
+        device = new KisPaintDevice(real->colorSpace());
+    } else {
+        AtFrame at(real, image, job.frame);
+        device = new KisPaintDevice(*real);              // shares unchanged pixels, so this is cheap
+        if (clear) device->clear(job.only);
+    }
+    job.seen = real->sequenceNumber();
+    job.next = 0;
+    job.hidden = new KisImage(nullptr, image->width(), image->height(), image->colorSpace(), "krita-mcp hidden");
+    job.copy = new KisPaintLayer(job.hidden, "copy", OPACITY_OPAQUE_U8, device);
+    job.hidden->addNode(job.copy);
+    const QString inside = job.json["inside"].toString();
+    job.inside = inside.isEmpty() ? nullptr : readMask(inside, job.hidden);
+}
+
+// Replaces an area of one frame. The change becomes a part of the step for undo.
+void put(KisPaintDeviceSP from, KisPaintDeviceSP real, const QRect &area, KUndo2Command *step)
+{
+    KisTransaction t(kundo2_noi18n("Agent"), real, step);
+    KisPainter::copyAreaOptimized(area.topLeft(), from, real, area);
+    t.endAndTake();      // the record of the change now belongs to the step
+}
+
+int keep(KisPaintDeviceSP real)      // call it inside AtFrame
+{
+    snapshots[++lastSnapshot] = new KisPaintDevice(*real);
+    return lastSnapshot;
+}
+
+} // namespace
+
+CORE_API char *core_paint(const char *text)
+{
+    return guarded([&]() -> QJsonObject {
+        sweep();
+        Job job;
+        job.json = QJsonDocument::fromJson(text).object();
+        job.doc = job.json["doc"].toString();
+        job.layer = job.json["layer"].toString();
+        job.frame = job.json["frame"].toInt();
+        for (const auto &item : job.json["items"].toArray())
+            if (item.toObject()["kind"].toString() == "stroke") presetNamed(item.toObject()["preset"].toString());
+        start(job);
+        jobs[++lastJob] = job;
+        return {{"job", lastJob}};
+    });
+}
+
+// Places finished jobs of one document together, as one step for undo. Either all are placed or none.
+CORE_API char *core_place(const char *text)
+{
+    QList<int> ids;
+    for (const auto &v : QJsonDocument::fromJson(text).array()) ids << v.toInt();
+    char *out = guarded([&]() -> QJsonObject {
+        sweep();
+        need(!ids.isEmpty(), "no job was named");
+        bool ready = true;
+        for (int id : ids) {
+            need(jobs.contains(id), "there is no such job");
+            need(jobs[id].doc == jobs[ids[0]].doc, "the jobs belong to different documents");
+            ready = feed(jobs[id]) && ready;
+        }
+        if (!ready) return {{"done", false}};
+
+        KisImageSP image = imageOf(jobs[ids[0]].doc);
+        if (!image->tryBarrierLock()) return {{"done", false}, {"busy", true}};          // the user is drawing
+        struct Unlock { KisImageSP i; ~Unlock() { i->unlock(); } };
+        QJsonArray areas, kept;
+        QList<QPair<KisNodeSP, QRect>> dirty;
+        {
+            Unlock unlock{image};
+            bool again = false;
+            for (int id : ids) {
+                KisPaintDeviceSP real = nodeOf(image, jobs[id].layer)->paintDevice();
+                if (real->sequenceNumber() != jobs[id].seen) { start(jobs[id]); again = true; }  // paint on the new pixels
+            }
+            if (again) return {{"done", false}, {"again", true}};
+            auto *step = new KUndo2Command(kundo2_noi18n("Agent"));
+            for (int id : ids) {
+                Job &job = jobs[id];
+                KisNodeSP node = nodeOf(image, job.layer);
+                KisPaintDeviceSP real = node->paintDevice(), made = job.copy->paintDevice();
+                AtFrame at(real, image, job.frame);
+                const QRect area = job.only.isEmpty() ? made->extent() | real->extent() : job.only;
+                kept << keep(real);
+                put(made, real, area, step);
+                areas << toArray(area);
+                dirty << qMakePair(node, area);
+            }
+            image->undoAdapter()->addCommand(step);
+        }
+        for (auto &d : dirty) d.first->setDirty(d.second);
+        for (int id : ids) stop(id);
+        return {{"done", true}, {"areas", areas}, {"snapshots", kept}};
+    });
+    if (QByteArray(out).startsWith("{\"error\"")) for (int id : ids) stop(id);
+    return out;
+}
+
+CORE_API char *core_cancel(int id)
+{
+    return guarded([&]() -> QJsonObject { stop(id); sweep(); return {{"cancelled", id}}; });
+}
+
+// action: "keep" returns a new id, "restore" puts the pixels of an id back as one step, "drop" frees them.
+CORE_API char *core_snapshot(const char *docId, const char *layerId, int frame, const char *action, int id)
+{
+    return guarded([&]() -> QJsonObject {
+        const QString what = action;
+        if (what == "drop") { snapshots.remove(id); return {{"done", true}}; }
+        KisImageSP image = imageOf(docId);
+        KisNodeSP node = nodeOf(image, layerId);
+        KisPaintDeviceSP real = node->paintDevice();
+        if (what == "restore") need(snapshots.contains(id), "there is no such snapshot");
+        else need(what == "keep", "the action must be keep, restore or drop");
+        if (!image->tryBarrierLock()) return {{"done", false}, {"busy", true}};
+        QRect area;
+        QJsonObject out{{"done", true}};
+        {
+            AtFrame at(real, image, frame);
+            if (what == "keep") {
+                out["snapshot"] = keep(real);
+            } else {
+                area = snapshots[id]->extent() | real->extent();
+                auto *step = new KUndo2Command(kundo2_noi18n("Agent undo"));
+                put(snapshots[id], real, area, step);
+                image->undoAdapter()->addCommand(step);
+                out["area"] = toArray(area);
+            }
+        }
+        image->unlock();
+        if (!area.isEmpty()) node->setDirty(area);
+        return out;
+    });
+}
+
+CORE_API char *core_info()
+{
+    return guarded([]() -> QJsonObject {
+        return QJsonObject{{"built_for", QString("5.3.5 (git 1706bc8)")}};
+    });
+}
+
+CORE_API void core_free(char *text) { delete[] text; }
