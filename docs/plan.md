@@ -45,6 +45,37 @@ Two parts, in a new folder: `/Users/oscar/programming/krita-mcp`. The MCP server
 - **Checked on your Mac:** Krita 5.3.5 exposes the stroke functions we need and allows unsigned plugins.
 - **Main risk:** it must be built to match your exact Krita, and rebuilt after each Krita update.
 
+## How the C++ core is made
+We don't write a brush engine. We write a small bridge that feeds Krita's own engine full pen strokes.
+
+**What it contains**
+- One small library, `core.dylib`, with a few plain functions: check the version, draw a batch of strokes, put an area back, and add or remove a frame.
+- The Python loader opens it with Python's standard `ctypes`, so no extra binding layer is needed.
+
+**What happens for one stroke**
+1. The loader passes the file, layer, brush, colour and list of points, on Krita's main thread.
+2. The core finds that exact file and layer by id, never the selected one.
+3. It saves the area for our per-layer undo, and prepares its own copy of the brush settings (`KisResourcesSnapshot`).
+4. It opens a freehand stroke in Krita's queue (`KisImage::startStroke` with `FreehandStrokeStrategy`), the code path meant for pen drawing.
+5. It sends every point with exact position, pressure, tilt, time and speed (`KisPaintInformation`), then closes the stroke.
+6. Krita paints it. The core waits for it to finish and returns the area that changed.
+
+**How it is compiled**
+1. Install CMake and Ninja. Apple's compiler is already here.
+2. Get the Krita source that matches 5.3.5, and the Qt 5.15.7 and KDE headers it was built with.
+3. Configure that source once, so its generated headers exist. We don't compile Krita.
+4. Compile only our library, linked to the libraries inside the installed Krita app.
+5. Sign it locally and place it beside the Python loader. After each C++ change: compile, restart Krita, test.
+
+**Proving it in small steps, stopping at the first failure**
+1. An empty library loads in Krita and reports the right version.
+2. It finds a chosen layer in a scratch file.
+3. It draws one line, then one with changing pressure and tilt.
+4. It draws on a file that isn't selected, and your selected brush stays the same.
+5. Bad input is refused without crashing Krita.
+
+**If compiling only our library fails:** build all of Krita once for matching parts. If that fails too, use the Python-only plugin.
+
 ## Several agents at once
 - Creating a layer returns a key. Only that key can change the layer, and anyone can look.
 - Any agent can take a layer over as a separate step, including layers you made. The paint stays.
@@ -57,7 +88,7 @@ Two parts, in a new folder: `/Users/oscar/programming/krita-mcp`. The MCP server
 - A C++ mistake can crash Krita, so we test on copies and save before risky steps.
 
 ## Build order
-1. **Can we build it?** One pencil stroke with changing pressure and tilt, drawn by the C++ core. If it fails, I stop and tell you.
+1. **Can we build it?** The five small steps above. If one fails, I stop and tell you.
 2. **Prove the quality, through the MCP:** `paint`, `look`, the hand engine and one natural brush. A fresh agent, with only our tools, copies a reference in several line styles and then draws something new in the same style. **You accept the result before the rest is built.**
 3. **Safe core:** `status`, `files`, `layers`, keys, `undo` and the private connection.
 4. **Washes, the skill and brush sheets.**
