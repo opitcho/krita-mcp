@@ -1,0 +1,6 @@
+{"index": {"version": 1, "next_order": 43, "sections": {"left/edge": {"layer": "{8f2c0000-0000-0000-0000-000000000000}", "next_n": 2, "pixels": "sha1:00"}}},
+ "section": {"strokes": [
+  {"n": 0, "order": 41, "frame": 0, "painter": "krita", "brush": "soft graphite@1", "size": 7, "color": "#2b2b2b", "opacity": 1, "erase": false, "seed": 90211, "curve": 1,
+   "points": [[512, 340, 0.2], [548, 322.5, 0.6], [597, 331, 0.3]]},
+  {"n": 1, "order": 42, "frame": 0, "painter": "krita", "brush": "soft graphite@1", "size": 7, "color": "#2b2b2b", "opacity": 1, "erase": false, "seed": 51734, "curve": 1,
+   "path": [["M", 512, 340], ["C", 530, 310, 570, 310, 597, 331]], "pressure": [[0, 0.2], [0.3, 0.6], [1, 0.3]]}]}}

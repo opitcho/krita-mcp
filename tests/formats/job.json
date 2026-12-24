@@ -1,0 +1,6 @@
+{"doc": "{11111111-1111-1111-1111-111111111111}", "layer": "{8f2c0000-0000-0000-0000-000000000000}", "frame": 0, "clear": false, "inside": null,
+ "items": [
+  {"kind": "stroke", "preset": "c) Pencil-3 Large 4B", "size": 7, "color": "#2b2b2b", "opacity": 1, "erase": false, "seed": 90211,
+   "pens": [[512, 340, 0.2, 0, 0, 0], [513.8, 339.1, 0.22, 0, 0, 8], [515.6, 338.2, 0.24, 10, -5, 16]]},
+  {"kind": "fill", "contours": [[[1100, 400], [1180, 380], [1190, 460]]], "color": "#d8d2c4", "opacity": 1, "soften": 12},
+  {"kind": "image", "png": "/tmp/leaf.png", "matrix": [0.3, 0, 0, 0.3, 780, 330], "opacity": 0.9, "blend": "normal"}]}

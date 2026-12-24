@@ -1,0 +1,12 @@
+{"requests": [
+  {"id": "5b0c0f1e-0001", "tool": "draw", "args": {"doc": "/drawings/study.kra", "layer": "left/edge", "frame": 0, "replace": null, "inside": null,
+    "brush": {"name": "c) Pencil-3 Large 4B", "size": 7, "color": "#2b2b2b", "opacity": 1},
+    "strokes": [{"points": [[512, 340, 0.2], [548, 322.5, 0.6], [597, 331, 0.3]]},
+                {"path": [["M", 512, 340], ["C", 530, 310, 570, 310, 597, 331]], "pressure": [[0, 0.2], [0.3, 0.6], [1, 0.3]]}]}},
+  {"id": "5b0c0f1e-0002", "tool": "wait", "args": {"doc": "/drawings/study.kra", "seconds": 45}},
+  {"id": "5b0c0f1e-0003", "tool": "result", "args": {"of": "5b0c0f1e-0001"}}],
+ "replies": [
+  {"id": "5b0c0f1e-0001", "state": "painting"},
+  {"id": "5b0c0f1e-0002", "ok": {"event": "nothing yet"}},
+  {"id": "5b0c0f1e-0003", "ok": {"strokes": [0, 1], "area": [508, 318, 93, 29]}},
+  {"id": "5b0c0f1e-0004", "error": "no section named left/egde", "closest": ["left/edge"]}]}

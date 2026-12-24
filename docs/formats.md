@@ -1,0 +1,65 @@
+# Shared formats
+
+The three formats that the parts share. Each has example files in `tests/formats/`, and `tests/fast/test_formats.py` checks them. Change a format here first, then the examples, then the code.
+
+## 1. Messages between server and plugin
+
+One line of JSON each way, UTF-8, over the Unix socket `KRITA_CORE_SOCKET` (default `~/Library/Application Support/krita-core/krita.sock`).
+
+- **Request:** `{"id": "<new uuid>", "tool": "<name>", "args": {...}}`
+- **Reply:** exactly one of
+  - `{"id": ..., "ok": {...}}`
+  - `{"id": ..., "error": "<sentence for the agent>", "closest": ["..."]}` (`closest` is optional)
+  - `{"id": ..., "state": "waiting" | "painting" | "ready"}` when the work is not finished 45 seconds after the request arrived
+- **Asking later:** tool `result` with `{"of": "<id>"}` answers in the same way.
+- **The same id again** returns the first reply. Nothing is painted twice. The plugin remembers the last 200 ids.
+- **Pictures** travel as files, never as text: the plugin writes a PNG into `args.out` if given, otherwise into a private temporary folder, and replies with `"png": "<path>"`. The server deletes temporary files after reading them.
+
+These are the plugin's tools. They are smaller than the MCP tools: the server checks arguments, turns SVG into curves, prepares pictures, and may call several of them for one MCP call.
+
+| Tool | Arguments | Reply |
+|---|---|---|
+| `hello` | | `krita`, `home`, `core` (true if the C++ library is loaded, else a reason) |
+| `documents` | | `docs`: list of `doc`, `path`, `width`, `height`, `fps` |
+| `open` | `path`, `width`, `height`, `fps` | `doc`, `path`, `width`, `height`, `fps`, `layers` |
+| `save` | `doc`, `path` | `path` |
+| `render` | `doc`, `area`, `layers`, `frame`, `max_side` | `png`, `area`, `scale` |
+| `draw` | `doc`, `layer`, `strokes`, `brush`, `replace`, `inside`, `frame` | `strokes`, `area` |
+| `edit` | `doc`, `what`, `group`, `matrix`, `corners`, `mask`, `adjust`, `opacity`, `blend` | `areas` |
+| `strokes` | `doc`, `layer`, `frame` | `strokes`, `in_sync` |
+| `undo` | `doc`, `layer`, `steps` | `undone`, `strokes`, `area` |
+| `brushes` | `search`, `name` | `brushes` or `brush` |
+| `make_brush` | `name`, `base`, `tip`, `texture`, `settings` | `name`, `version`, `changed`, `no_effect`, `png` |
+| `frame` | `doc`, `layer`, `frame`, `action`, `strokes` | `frame` |
+| `krita` | `doc`, `calls` | `results` |
+| `changes` | `doc` | `changed`, `area`, `before`, `after` (two PNG paths) |
+| `wait` | `doc`, `seconds` | `event`: `sent`, `nothing yet` or `still drawing`; with `sent` also `note` and the fields of `changes` |
+| `result` | `of` | as above |
+
+`doc` is the path of the file. `layer` is a section name such as `left/edge`. Areas are `[x, y, width, height]` in document pixels.
+
+## 2. Jobs for the C++ library
+
+`core_paint(job)` takes one JSON object:
+
+- `doc`: unique id of the root node. `layer`: unique id of the layer. Both are needed, because copies of a file share layer ids.
+- `frame`: number. `clear`: true to start from an empty layer (`replace`), false to paint on what is there.
+- `inside`: null, or the path of a greyscale PNG with the size of the document. Dark means paint.
+- `items`, painted in order:
+  - `{"kind": "stroke", "preset": "<name>", "size": 7, "color": "#2b2b2b", "opacity": 1, "erase": false, "seed": 90211, "pens": [[x, y, pressure, tilt_x, tilt_y, ms], ...]}`. Pens are dense: about one every 2 pixels. Tilt is in degrees, -60 to 60.
+  - `{"kind": "fill", "contours": [[[x, y], ...], ...], "color": "#d8d2c4", "opacity": 1, "soften": 12}`, non-zero fill rule
+  - `{"kind": "image", "png": "<path>", "matrix": [a, b, c, d, e, f], "opacity": 1, "blend": "normal"}`. The matrix maps image pixels to document pixels.
+
+Replies, always JSON: `core_paint` gives `{"job": 7}`; `core_place(7)` gives `{"done": false}` or `{"done": true, "area": [...], "snapshot": 12}`; every function can give `{"error": "..."}`. Every reply is freed with `core_free`.
+
+## 3. Stored strokes
+
+Kept inside the `.kra` as document annotations. `krita-mcp/index` holds `{"version": 1, "next_order": 43, "sections": {"left/edge": {"layer": "{8f2c...}", "next_n": 2, "pixels": "<checksum>"}}}`. `krita-mcp/section/<layer id>` holds one section, compressed with zlib. `krita-mcp/brush/<name>@<version>` holds one brush version.
+
+A section is `{"strokes": [...]}`. Every stroke has:
+
+- `n` (never used twice in a section), `order` (counts across the file), `frame`, `painter` (`"krita"`), `opacity`
+- one shape: `points` with optional `straight`, or `path` with `pressure`, or `image`
+- for strokes: `brush` (`name@version`), `size`, `color`, `seed`, `erase`, `curve` (version of the curve rule, now 1)
+- for fills: `fill`, `soften`
+- for images: `image` (checksum of the original, kept as `krita-mcp/image/<checksum>`), and the settings from `plan.md`
