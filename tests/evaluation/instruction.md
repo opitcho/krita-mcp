@@ -19,5 +19,6 @@ Reproduce the picture `{picture}` as a drawing in Krita. The result should look 
 - The agent never sees the prompt, the landmarks, the scores or the evaluation pages.
 - Do not add a hint about the picture, the style or the method.
 - When a picture is drawn twice to compare brushes, one of these sentences is added at the end: "Use only installed brushes; do not call `make_brush`." or "Paint only with brushes that you make yourself with `make_brush`."
+- Copy the picture into the drawing folder first, for example as `images/A2.png`, and use that name for `{picture}`. The tools open files only in there, and without it `view(beside=...)` cannot show the picture beside the drawing.
 - `score.py` says which files it expects from each run. A separate person or agent marks the landmarks after the drawing is finished.
 - The text asks for a still picture. The animation test needs its own text. **To be written before step 6.**

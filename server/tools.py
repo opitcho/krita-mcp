@@ -75,12 +75,14 @@ class Tools:
         save(doc="study.kra", path="out/study.png", layers=["plant"], area=[400, 200, 800, 600])
         save(doc="study.kra", path="out/study.mp4", frames=[0, 48])
         layers and area export only a part. frames is [first, last] for a video, or [n] for one PNG.
-        An overwritten file is kept beside the new one as name.previous.ending. Returns the path."""
+        An overwritten file is kept beside the new one as name.previous.ending.
+        Returns the path, and in `file` where it is on this computer."""
         full = self.doc(doc)
         if path is None or path.lower().endswith(".kra"):
             need(frames is None and layers is None and area is None, "frames, layers and area work only when exporting: give a path that ends in .png, .gif or .mp4")
             target = self.folder.full(path, KRA, "path", must_exist=False) if path is not None else None
-            return {"path": self.folder.short((await self.krita("save", doc=full, path=target))["path"])}
+            saved = (await self.krita("save", doc=full, path=target))["path"]
+            return {"path": self.folder.short(saved), "file": saved}
         target = self.folder.full(path, [*PNG, ".gif", ".mp4"], "path", must_exist=False)
         layers = checks.names(layers, "layers") if layers is not None else None
         area = checks.area(area) if area is not None else None
@@ -89,7 +91,7 @@ class Tools:
             need(frames is None or len(frames) == 1, "a PNG shows one frame, such as frames=[12]")
             os.makedirs(os.path.dirname(target), exist_ok=True)
             done = await self.krita("render", doc=full, area=area, layers=layers, frame=frames[0] if frames else None, out=target)
-            return {"path": path, "area": done["area"]}
+            return {"path": path, "file": target, "area": done["area"]}
         need(frames is not None and len(frames) == 2 and frames[0] <= frames[1], "a video needs its first and last frame, such as frames=[0, 48]")
         need(frames[1] - frames[0] < MOST_VIDEO_FRAMES, f"a video can have at most {MOST_VIDEO_FRAMES} frames")
         fps = (await self.document(full))["fps"]
@@ -104,7 +106,7 @@ class Tools:
             if os.path.isfile(target):
                 os.replace(target, f"{base}.previous{ending}")
             shutil.move(made, target)
-        return {"path": path, "frames": frames, "fps": fps}
+        return {"path": path, "file": target, "frames": frames, "fps": fps}
 
     # ---- draw ----
 

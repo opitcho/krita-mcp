@@ -192,8 +192,10 @@ def test_edit():
 def test_save():
     async def test(s):
         await s("draw", doc="study.kra", layer="a", strokes=[LINE])
-        assert (await s("save", doc="study.kra"))[0] == {"path": "study.kra"}
+        got, _ = await s("save", doc="study.kra")
+        assert got["path"] == "study.kra" and os.path.samefile(got["file"], s.folder / "study.kra")
         got, _ = await s("save", doc="study.kra", path="out/part.png", area=[0, 90, 100, 20], layers=["a"])
+        assert os.path.samefile(got["file"], s.folder / "out/part.png")
         assert Image.open(s.folder / "out/part.png").size == (100, 20) and got["area"] == [0, 90, 100, 20]
         for _ in range(2):
             got, _ = await s("save", doc="study.kra", path="out/clip.gif", frames=[0, 3])
