@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 """The calls into the C++ library, with a stand-in for it."""
+import os
 import ctypes
 
 import pytest
@@ -135,3 +136,12 @@ def test_without_the_library_there_is_a_sentence():
     assert loader.ready() == "The library is not loaded."
     with pytest.raises(ToolError, match="not loaded"):
         loader.call("core_paint", {})
+
+
+def test_only_crashes_in_use_turn_painting_off(tmp_path):
+    guard = tmp_path / "guard"
+    for state, off in (("loading", True), ("loaded", False), ("used", True)):
+        guard.write_text(f"999999 {state}")                                  # a program that no longer runs
+        assert loader.is_left_over(str(guard)) is off, state
+    guard.write_text(f"{os.getpid()} used")
+    assert not loader.is_left_over(str(guard))                               # that Krita is still open

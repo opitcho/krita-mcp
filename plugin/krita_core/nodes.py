@@ -60,6 +60,17 @@ def idle(doc):
     doc.unlock()
 
 
+def shown(doc, seconds=0.3):
+    """Wait until Krita has also drawn the picture on the screen. If an image becomes smaller while updates of the
+    larger one are still on their way to the graphics card, Krita 5.3.5 stops with an assert."""
+    yield from idle(doc)
+    doc.waitForDone()
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        yield from breathe(doc, "waiting")
+    yield from idle(doc)
+
+
 def saved(doc, save, seconds=20):
     """Call save() until it works. Krita refuses to save while it is still writing its own automatic copy."""
     end = time.monotonic() + seconds

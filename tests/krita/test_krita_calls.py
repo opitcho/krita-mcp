@@ -188,3 +188,14 @@ for kind, methods in ALLOWED.items():
     result += [kind + '.' + m for m in methods if not callable(getattr(one, m, None))]
 """)
     assert missing == []
+
+
+def test_many_size_changes_do_not_stop_krita(link, doc):
+    """Without the pauses around them, Krita 5.3.5 ended within a few of these."""
+    paint(doc, "left/edge", [10, 20, 30, 40])
+    calls = []
+    for k in range(5):
+        calls += [call("doc", "rotateImage", 0.4), call("doc", "shearImage", 80, 80), call("doc", "crop", 0, 0, 90 + k, 60),
+                  call("doc", "resizeImage", 0, 0, 5200, 4100), call("doc", "crop", 10, 10, 200, 90)]
+    link.ok("krita", doc=doc, calls=calls)
+    assert link.ok("render", doc=doc, max_side=20)

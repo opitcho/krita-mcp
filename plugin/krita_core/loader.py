@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The only place that talks to the C++ library.
 
-The library is loaded when it is first needed. Before that, a small file is written, and it is
-removed when Krita closes normally. If the file is there at the next start, Krita has crashed. Then
-the library stays off until the user turns it on again in the Agent panel.
+The library is loaded when Krita starts, because it brings our own paint as brushes. A small file, the
+guard, says what is going on: "loading", "loaded", or "used" after an agent has called it. The file is
+removed when Krita closes normally. If it is there at the next start and says "loading" or "used", the
+library may have crashed Krita, so it stays off until the user turns it on again in the Agent panel.
+A crash of a Krita in which no agent did anything does not count.
 
     call("core_paint", {"doc": ..., "layer": ..., "items": [...]})   -> {"job": 7}
     call("core_place", [7, 8])  -> {"done": False}, with "busy" while the user draws and "again" when the
@@ -39,6 +41,7 @@ FUNCTIONS = ("core_paint", "core_place", "core_cancel", "core_snapshot", "core_f
 library = None
 reason = None           # why there is no library
 crashed = False         # the user can turn it on again
+marked = None           # what the guard file says now
 
 
 def library_path():
@@ -60,8 +63,7 @@ def load(krita_version, guard):
         refuse("Krita crashed the last time the painting library was used, so it is off. "
                "Ask the user to press \"Turn painting on\" in the Agent panel in Krita.")
     else:
-        with open(guard, "w") as f:
-            f.write(str(os.getpid()))
+        mark(guard, "loading")
         try:
             connect(ctypes.CDLL(path))
         except (OSError, AttributeError) as err:
@@ -69,17 +71,29 @@ def load(krita_version, guard):
             refuse(f"The painting library cannot be loaded: {err}")
             return
         call("core_engines")                    # our own paint, as brushes of Krita
+        mark(guard, "loaded")
+
+
+def mark(guard, state):
+    """Write into the guard file what the library is doing in this Krita."""
+    global marked
+    marked = state
+    with open(guard, "w") as f:
+        f.write(f"{os.getpid()} {state}")
 
 
 def is_left_over(guard):
-    """Is the guard file from a Krita that no longer runs?"""
+    """Is the guard file from a Krita that crashed while the library was loading or in use?"""
     try:
         with open(guard) as f:
-            os.kill(int(f.read()), 0)
+            pid, state = (f.read().split() + ["used"])[:2]
+        os.kill(int(pid), 0)
     except FileNotFoundError:
         return False
-    except (OSError, ValueError):
+    except ValueError:
         return True
+    except OSError:
+        return state != "loaded"
     return False
 
 
@@ -128,6 +142,8 @@ def closed_normally():
 def call(function, *args):
     if ready() is not True:
         raise ToolError(reason)
+    if marked == "loaded" and function != "core_engines":
+        mark(guard_file(), "used")
     given = [json.dumps(a).encode() if isinstance(a, (dict, list)) else a.encode() if isinstance(a, str) else a for a in args]
     address = getattr(library, function)(*given)
     if not address:

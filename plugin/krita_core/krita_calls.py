@@ -529,6 +529,9 @@ def run_one(context, call):
     return result
 
 
+RESIZING = ("scaleImage", "resizeImage", "crop", "rotateImage", "shearImage")
+
+
 def krita(session, doc, calls):
     """Run the calls in order. When one fails, the ones before it stay done, and the error says so."""
     if not isinstance(calls, list) or not 1 <= len(calls) <= 200:
@@ -539,7 +542,8 @@ def krita(session, doc, calls):
     context = Context(doc)
     answers, failed = [], None
     for number, call in enumerate(calls):
-        yield from nodes.idle(doc)
+        resizes = isinstance(call, dict) and call.get("on") == "doc" and call.get("do") in RESIZING
+        yield from (nodes.shown(doc) if resizes else nodes.idle(doc))
         try:
             if isinstance(call, dict) and call.get("on") == "doc" and call.get("do") == "paintLight":
                 result = yield from drawing.paint_light(doc, light_of(call))
@@ -551,6 +555,8 @@ def krita(session, doc, calls):
             break
         context.results.append(result)
         answers.append(plain(result, doc))
+        if resizes:
+            yield from nodes.shown(doc)
     yield from nodes.idle(doc)
     doc.waitForDone()                   # fill layers and transform masks are painted a little later
     if any(call["do"].startswith("set") for call in calls[:len(answers)]):

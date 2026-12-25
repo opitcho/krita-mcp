@@ -21,6 +21,9 @@ def press_mouse(path):
     in_krita(FIND.format(path=path) + "doc.setActiveNode(nodes.find(doc, 'left/edge')); doc.waitForDone()")
     in_krita("Krita.instance().action('KritaShape/KisToolBrush').trigger()")
     time.sleep(0.3)
+    # Krita ignores the mouse in a window that never had focus, and a test Krita starts in the background
+    in_krita(FIND.format(path=path) + MOUSE + "from PyQt5.QtGui import QFocusEvent\nQApplication.sendEvent(canvas, QFocusEvent(QEvent.FocusIn))")
+    time.sleep(0.3)
     return in_krita(FIND.format(path=path) + MOUSE + """
 mouse(QEvent.MouseMove, .4, .5, Qt.NoButton, Qt.NoButton)
 mouse(QEvent.MouseButtonPress, .4, .5, Qt.LeftButton, Qt.LeftButton)
