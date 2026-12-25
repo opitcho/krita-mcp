@@ -5,6 +5,8 @@ try:
 except ImportError:            # fast tests import the pure modules without Krita
     Krita = None
 else:
+    from PyQt5.QtCore import QTimer
+
     from . import loader, panel
     from .listen import Core
 
@@ -12,7 +14,7 @@ else:
         def setup(self):
             panel.core = Core()
             panel.core.start()
-            loader.load_if_used_before()
+            QTimer.singleShot(0, loader.load_if_used_before)        # when Krita has started
 
         def createActions(self, window):
             action = window.createAction("krita_core_send", "Send to agent", "tools/scripts")
