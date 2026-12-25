@@ -200,7 +200,7 @@ void Sheet::Data::step()
     const float leanA = (slant ? tx + ty : tx) * S, leanB = (slant ? ty - tx : ty) * S;
     int kinds[8], K = 0; for (int k = 0; k < 8; ++k) if (slot[k].used) kinds[K++] = k;
     const float *W = water.data(), *G = paper->grain.data(), *Lm = paper->limit.data(), *H = paper->hold.data(), *Pl = paper->pull.data(), *So = soak.data(); const uint8_t *Bn = ban.empty() ? nullptr : ban.data();
-    const bool creep = S <= 4;                                 // the border of the water only moves in small steps
+    const bool creep = S <= 2;                                 // the border of the water only moves in small steps
     Pool::get().run(int(l2.size()), [&](int n) { square(l2[n], [&](size_t o, int c) {
         for (int q = 0; q < K; ++q) { const float *a = slot[kinds[q]].floats.data() + o, *w0 = W + o; float *__restrict z = conc[kinds[q]].data() + o; for (int j = 0; j < c; ++j) z[j] = w0[j] > 1e-4f ? a[j] / w0[j] : 0.f; }
         auto flows = [&](long D, float lean, float *__restrict f, float *__restrict m) {
@@ -210,7 +210,7 @@ void Sheet::Data::step()
                 const float wi = w1[j], wj = w2[j], sum = wi + wj, dp = wi - wj + .05f * std::min(1.f, sum) * (g1[j] - g2[j]) + lean * std::min(1.f, sum * sum);
                 const bool on = dp > 0; const float up = on ? wi : wj, to = on ? wj : wi, full = on ? s2[j] / l2_[j] : s1[j] / l1_[j], held = on ? h2[j] : h1[j];
                 // Onto wet paper freely; onto damp paper where it is full enough; onto dry paper only when a puddle pushes.
-                const float open = std::min(1.f, std::max(0.f, (full - held) * 6)) * std::min(1.f, .06f + 2.6f * (1 - held) * (1 - held)), push = up > 1.7f + held ? .25f : 0.f;
+                const float open = std::min(1.f, std::max(0.f, (full - held) * 6)) * std::min(1.f, .06f + 2.6f * (1 - held) * (1 - held)), push = S == 1 && up > 1.7f + held ? .5f : 0.f;
                 const float gate = to > 1e-4f ? 1.f : creep ? std::max(open, push) : 0.f;
                 const float most = up * .2f, v = reach * dp * std::min(up, 1.f) * gate, path = half * (wm[j] > 1e-4f ? 0.f : 1.f);
                 f[j] = path > 0 ? 0.f : std::min(most, std::max(-most, v)); m[j] = path > 0 ? 0.f : spread * std::min(wi, wj);

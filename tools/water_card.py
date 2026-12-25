@@ -31,7 +31,7 @@ def settings():
         out.append(line(30, 60 + i * 62, 340, wet=wet)); notes.append((30, 60 + i * 62 - 40, f"wet {what}"))
     for i, pigment in enumerate((.2, .5, .8, 1.6)):
         out.append(line(430, 60 + i * 62, 340, pigment=pigment)); notes.append((430, 60 + i * 62 - 40, f"pigment {pigment}"))
-    for i, (size, pressure) in enumerate(((12, 1), (36, .3), (36, 1), (60, 1))):
+    for i, (size, pressure) in enumerate(((12, 1), (36, .3), (36, 1), (50, 1))):
         one = line(830, 60 + i * 62, 340, size=size); one["points"] = [[p[0], p[1], pressure] for p in one["points"]]
         out.append(one); notes.append((830, 60 + i * 62 - 40, f"size {size}, pressure {pressure}"))
     out.append({"dry": True})
