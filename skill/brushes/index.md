@@ -1,6 +1,6 @@
 # Brushes by family
 
-Krita 5.3.5 comes with 146 active brushes. The letter before each name is Krita's own grouping, and the families follow it. Two names, `a) Eraser Circle` and `b) Basic-5 Size`, exist twice, so there are 144 different names. This list was read from Krita's resource database.
+Krita 5.3.5 comes with 146 active brushes. The letter before each name is Krita's own grouping, and the families follow it. Two names, `a) Eraser Circle` and `b) Basic-5 Size`, exist twice, so there are 144 different names. This list was read from Krita's resource database. The krita-mcp plugin adds one more brush, `o) Oil`.
 
 | Family | Letter | Brushes | What they are |
 |---|---|---|---|
@@ -24,6 +24,7 @@ Krita 5.3.5 comes with 146 active brushes. The letter before each name is Krita'
 | [Filters](filters.md) | x | 2 | a filter painted with a brush: blur and sharpen |
 | [Textures](textures.md) | y | 16 | screentones, and surfaces such as hair, wood, noise and spray |
 | [Stamps](#stamps) | z | 13 | one motif repeated along the stroke: leaves, grass, bokeh, water |
+| [Oil](oil.md) | o | 1 | not from Krita. Thick wet paint with an engine of its own |
 
 **Next level:** a page for each family, `brushes/<family>.md`, with one line for each brush and a picture that compares them. Then a card for each brush, `brushes/<family>/<brush>.md`, with an example, its settings and how it mixes. `brushes(name=...)` returns the card with its pictures.
 
@@ -274,3 +275,9 @@ Page: [stamps.md](stamps.md), with a card for each
 - `z) Stamp Stylised Tree`
 - `z) Stamp Vegetal`
 - `z) Stamp Water`
+
+## Oil
+
+Page: [oil.md](oil.md), with a card for the brush. Its engine is part of the krita-mcp plugin. A computer without the plugin shows the finished painting, but cannot paint with this brush.
+
+- `o) Oil` (oil)

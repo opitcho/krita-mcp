@@ -262,3 +262,28 @@ def _remove_frames(doc, node, in_sync, stored, made, frames):
     store.put(doc, node, left, pixels, left_made)
     history.seen_frames[ids] = digests
     history.remember(doc, node, store.combined(digests), left, left_made, pixels)
+
+
+# ---- the light on thick paint ----
+
+def paint_light(doc, light):
+    """A generator: show the thickness of all paint in another way. The strokes stay as they are. Returns the layers that changed."""
+    if loader.ready() is not True:
+        raise ToolError(loader.reason)
+    id, known = nodes.layer_id(doc.rootNode()), {}
+    for name, node in nodes.walk(doc.rootNode()):
+        if node.type() == "paintlayer" and store.section(doc, node):
+            known[nodes.layer_id(node)] = (name, node, *(yield from history.state(doc, node)))
+    done = yield from loader.when_free("core_look", id, light)
+    yield from nodes.idle(doc)
+    call, names = history.new_call(), []
+    for layer, area, snapshot in zip(done["layers"], done["areas"], done["snapshots"]):
+        if layer not in known:                          # painted by hand only
+            yield from loader.when_free("core_snapshot", id, layer, 0, "drop", snapshot)
+            continue
+        name, node, in_sync, before = known[layer]
+        step = begin(doc, node, before, in_sync, call)
+        step.snapshots, step.area = [(0, snapshot)], painting.in_canvas(doc, area)
+        yield from history.painted(doc, node, step, in_sync, *step.strokes[:2])
+        names.append(name)
+    return names

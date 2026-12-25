@@ -22,6 +22,11 @@
 | `bristles` | how dense the hairs are | `HairyBristle/density` | bristle |
 | `paint_load` | how much paint the hairs hold | `HairyInk/inkAmount` | bristle |
 | `soak` | the hairs pick up colour that is there | `HairyInk/soak` | bristle |
+| `load` | how much paint is on the brush: 1 is normal, 0.3 is a dry brush | `Oil/load` | oil |
+| `length` | after how many brush widths the paint runs out | `Oil/length` | oil |
+| `mix` | how much wet paint is dragged along: 0 none, 1 most | `Oil/mix` | oil |
+
+For `o) Oil`, `bristles` is the number of tufts across the brush (4 to 400, normal is 40). `relief` is how thick the paint gets (0 to 2). The oil engine has no other settings, and none of them can follow pressure or speed.
 
 **To be checked:** the final list of plain names is fixed when `make_brush` is built. A small picture for each setting is still missing.
 
@@ -71,6 +76,7 @@ The engine comes from the `base` brush and cannot be changed by a setting. The c
 | curve | `curvebrush` | 1 | draws curves between points of the stroke |
 | particle | `particlebrush` | 1 | lines pulled by particles that follow the pen |
 | tangent normal | `tangentnormal` | 1 | turns tilt into the colours of a normal map |
+| oil | `oilpaint` | 1, from the plugin | wet paint with thickness, see [SKILL.md](SKILL.md#oil-paint) |
 
 A setting that an engine does not have changes nothing, and `make_brush` says so.
 

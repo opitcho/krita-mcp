@@ -40,12 +40,13 @@ make_brush(name="soft graphite", base="c) Pencil-3 Large 4B", texture="images/gr
 
 A drawing keeps the version it was painted with. A new version does not change old strokes.
 
-## Three starting points
+## Four starting points
 
 | Kind | Base | Settings that belong to it |
 |---|---|---|
 | Thick paint | a brush of the family [Thick paint](brushes/index.md#thick-paint), or a smudge brush such as `i) Wet Paint` | `relief`, `over_thick`, `relief_by_pressure` |
 | Separate hairs | `d) Ink-8 Sumi-e` | `bristles`, `paint_load`, `soak` |
+| Oil paint with thickness that stays wet | `o) Oil` | `load`, `length`, `mix`, `bristles`, `relief` |
 | Paint that runs out | any brush whose engine has opacity | `opacity_by_distance` |
 
 ```python

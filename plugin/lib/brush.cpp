@@ -55,7 +55,13 @@ const QMap<QString, QString> OTHER_SETTINGS = {
 
 // "tip_order" lives in the tip file. "distance" is the length of the "_by_distance" curves.
 const QStringList PLAIN = {"size", "spacing", "angle", "opacity", "flow", "scatter", "relief", "smudge", "color_rate", "blend",
-                           "texture_scale", "over_thick", "mix_with", "bristles", "paint_load", "soak", "tip_order", "distance"};
+                           "texture_scale", "over_thick", "mix_with", "bristles", "paint_load", "soak", "tip_order", "distance",
+                           "load", "length", "mix"};
+
+// The settings of our own oil paint (oil_op.cpp), with their limits.
+struct OilSetting { const char *plain, *krita; double low, high; };
+const OilSetting OIL_SETTINGS[] = {{"size", "Oil/size", 2, 1000}, {"load", "Oil/load", .1, 2}, {"length", "Oil/length", .5, 100}, {"mix", "Oil/mix", 0, 1},
+                                   {"bristles", "Oil/bristles", 4, 400}, {"relief", "Oil/relief", 0, 2}};
 
 const QMap<QString, KisParasite::SelectionMode> TIP_ORDER = {
     {"random", KisParasite::Random}, {"in turn", KisParasite::Incremental},
@@ -67,7 +73,7 @@ const QMap<QString, QString> FOLLOWS = {{"pressure", "pressure"}, {"distance", "
 const QMap<QString, QString> ENGINES = {{"paintbrush", "pixel"}, {"colorsmudge", "smudge"}, {"hairybrush", "bristle"},
     {"mypaintbrush", "MyPaint"}, {"spraybrush", "spray"}, {"deformbrush", "deform"}, {"sketchbrush", "sketch"},
     {"roundmarker", "quick"}, {"hatchingbrush", "hatching"}, {"gridbrush", "grid"}, {"experimentbrush", "shape"},
-    {"duplicate", "clone"}, {"curvebrush", "curve"}, {"particlebrush", "particle"}, {"tangentnormal", "tangent normal"}};
+    {"duplicate", "clone"}, {"curvebrush", "curve"}, {"particlebrush", "particle"}, {"tangentnormal", "tangent normal"}, {"oilpaint", "oil"}};
 
 QString engineName(const QString &id) { return ENGINES.value(id, id); }
 
@@ -332,6 +338,7 @@ QJsonObject describe(const KisPaintOpPresetSP &preset)
                                "Texture/Pattern/MaximumOffsetY", "requiredBrushFile", "requiredBrushFilesList"})
         all.remove(hidden);                                     // Krita's own bookkeeping
     QJsonObject out;
+    if (engine == "oilpaint") { for (const OilSetting &o : OIL_SETTINGS) out[o.plain] = std::round(s->getDouble(o.krita) * 1000) / 1000; return out; }
     if (!dynamic_cast<KisNoSizePaintOpSettings *>(s)) out["size"] = std::round(s->paintOpSize() * 1000) / 1000;
     if (withTip(s) && withTip(s)->brush()) {
         const KisBrushSP tip = withTip(s)->brush();
@@ -541,6 +548,10 @@ struct Change {
         KisPaintOpSettings *s = settings();
         auto *tipped = dynamic_cast<KisBrushBasedPaintOpSettings *>(s);
         const CurveSetting curve = curveSetting(name, engine);
+        if (engine == "oilpaint") {
+            for (const OilSetting &o : OIL_SETTINGS) if (name == o.plain) { s->setProperty(o.krita, numberIn(name, v, o.low, o.high)); return; }
+            return missing(name);
+        }
         if (name == "size") {
             const double size = numberIn(name, v, 0.1, 10000);
             if (dynamic_cast<KisNoSizePaintOpSettings *>(s)) missing(name); else s->setPaintOpSize(size);
