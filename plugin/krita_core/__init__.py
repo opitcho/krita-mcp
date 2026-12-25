@@ -8,12 +8,14 @@ else:
     from PyQt5.QtCore import QTimer
 
     from . import loader, panel
+    from .awake import keep_awake
     from .listen import Core
 
     class KritaCore(Extension):
         def setup(self):
             panel.core = Core()
             panel.core.start()
+            keep_awake()
             QTimer.singleShot(0, loader.ready)      # the user's brushes can be ours. Once Krita has started, or it can fail to start
 
         def createActions(self, window):

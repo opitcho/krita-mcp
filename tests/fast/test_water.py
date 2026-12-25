@@ -46,6 +46,17 @@ def test_a_colour_comes_out_as_asked(render):
     assert all(abs(m - c * w / 255) < 6 for m, c, w in zip(mean, (0xC0, 0x39, 0x2B), (250, 248, 241))), mean
 
 
+def test_paint_spreads_on_wet_paper_and_not_on_dry(render):
+    """Two strokes with a gap of 30 pixels between them: on wet paper they meet."""
+    strokes = "stroke 50 #2f5fa8 0.9 1.2 0 1 3 60 150 1 100 150 1 160 150 1\nstroke 50 #2f5fa8 0.9 1.2 0 2 3 240 150 1 300 150 1 360 150 1\n"
+    def gap(first):                                     # how much of the red light is missing in the middle, against the strokes
+        data = render("canvas 420 300\n" + first + strokes, 4)[-420 * 300 * 3:]
+        red = lambda x0, x1: sum(data[(y * 420 + x) * 3] for y in range(140, 160) for x in range(x0, x1)) / 20 / (x1 - x0)
+        return (250 - red(196, 204)) / (250 - red(90, 130))
+    assert gap("") < .02
+    assert gap("fill 8 #ffffff 0 1.4 0 9 4 10 10 1 410 10 1 410 290 1 10 290 1\n") > .15
+
+
 def test_the_version_of_the_rules_is_the_same_everywhere():
     asked = re.search(r"RULES = (\d+)", (ROOT / "plugin/lib/water.h").read_text())[1]
     assert asked == re.search(r"^RULES = (\d+)", (ROOT / "plugin/krita_core/painting.py").read_text(), re.M)[1]

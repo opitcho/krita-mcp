@@ -28,7 +28,7 @@ struct State {
     quint64 stamp = 0; Paint paint; int turn = 0;
     KisPaintDeviceSP shown;               // the pixels that belong to it. Shares its memory with the layer
 };
-struct Layer { QList<State> states; bool readFile = false, saved = true; };
+struct Layer { QList<State> states; bool readFile = false, saved = true; int stored = 0; };
 QMap<QUuid, QMap<QUuid, Layer>> memory;   // document -> layer
 QMap<const KisPaintDevice *, LiveSP> copies;
 QMap<QString, const Engine *> engines;
@@ -106,23 +106,20 @@ const State *newestShown(const Layer &l, KisPaintDeviceSP device, const QSize &s
     return nullptr;
 }
 
-bool storeLayer(KisImageSP image, const QUuid &layer)       // false: the image is busy, try again
+// The state to save for a layer. False: the image is busy, try again. `state` stays empty when there is nothing to save.
+bool stateToStore(KisImageSP image, const QUuid &layer, State &state)
 {
     KisNodeSP node = KisLayerUtils::findNodeByUuid(image->root(), layer);
-    State state;
-    {
-        QMutexLocker l(&lock); Layer &known = memory[image->root()->uuid()][layer];
-        if (known.saved || known.states.isEmpty()) return true;
-        if (!node || !node->paintDevice()) { known.saved = true; return true; }
-        if (!image->tryBarrierLock()) return false;
-        const State *now; { AtFrame at(node->paintDevice(), image, 0); now = newestShown(known, node->paintDevice(), image->size()); }
-        image->unlock();
-        state = now ? *now : known.states.last(); known.saved = true;
-    }
-    const QString key = KEY + layer.toString();
-    image->addAnnotation(KisAnnotationSP(new KisAnnotation(key, "krita-mcp", pack(state))));
+    QMutexLocker l(&lock); Layer &known = memory[image->root()->uuid()][layer];
+    if (known.saved || known.states.isEmpty()) return true;
+    if (!node || !node->paintDevice()) { known.saved = true; return true; }
+    if (!image->tryBarrierLock()) return false;
+    const State *now; { AtFrame at(node->paintDevice(), image, 0); now = newestShown(known, node->paintDevice(), image->size()); }
+    image->unlock();
+    state = now ? *now : known.states.last(); known.saved = true;
     return true;
 }
+void put(KisImageSP image, const QUuid &layer, const QByteArray &packed) { image->addAnnotation(KisAnnotationSP(new KisAnnotation(KEY + layer.toString(), "krita-mcp", packed))); }
 
 void readFile(Layer &known, KisImageSP image, const QUuid &layer)
 {
@@ -131,12 +128,22 @@ void readFile(Layer &known, KisImageSP image, const QUuid &layer)
     if (a && unpack(a->annotation(), s)) known.states << s;
 }
 
+// Packing takes up to a second for a large painting, so it happens on another thread.
 void storeSoon(const QUuid &doc, const QUuid &layer, int wait)
 {
     QMetaObject::invokeMethod(qApp, [doc, layer, wait] {
         QTimer::singleShot(wait, qApp, [doc, layer] {
-            try { if (!storeLayer(imageOf(doc.toString()), layer)) storeSoon(doc, layer, 500); }
-            catch (const std::exception &) {}                // closed in the meantime
+            try {
+                State state; if (!stateToStore(imageOf(doc.toString()), layer, state)) { storeSoon(doc, layer, 500); return; }
+                if (!state.paint.engine) return;
+                std::thread([doc, layer, state] {
+                    const QByteArray packed = pack(state); const int turn = state.turn;
+                    QMetaObject::invokeMethod(qApp, [doc, layer, packed, turn] {
+                        try { KisImageSP image = imageOf(doc.toString()); { QMutexLocker l(&lock); if (memory[doc][layer].stored > turn) return; memory[doc][layer].stored = turn; } put(image, layer, packed); }
+                        catch (const std::exception &) {}
+                    }, Qt::QueuedConnection);
+                }).detach();
+            } catch (const std::exception &) {}              // closed in the meantime
         });
     }, Qt::QueuedConnection);
 }
@@ -226,7 +233,12 @@ const Engine *engineOf(KisImageSP image, const QUuid &layer)
 void storeInDocument(KisImageSP image)
 {
     QList<QUuid> layers; { QMutexLocker l(&lock); layers = memory.value(image->root()->uuid()).keys(); }
-    for (const QUuid &one : layers) need(storeLayer(image, one), "busy");
+    for (const QUuid &one : layers) {
+        State state; need(stateToStore(image, one, state), "busy");
+        if (!state.paint.engine) continue;
+        { QMutexLocker l(&lock); memory[image->root()->uuid()][one].stored = state.turn; }
+        put(image, one, pack(state));
+    }
 }
 void forgetClosed()
 {

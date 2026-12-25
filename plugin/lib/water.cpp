@@ -187,7 +187,7 @@ void Sheet::Data::soakStep()
 
 void Sheet::Data::step()
 {
-    static const int far[8] = {1, 2, 1, 4, 2, 8, 1, 4};
+    static const int far[8] = {1, 4, 2, 8, 1, 4, 2, 8};
     const int S = far[clock % 8]; const bool slant = (clock / 8 + clock) % 2; ++clock;
     if (clock % 2 == 0) soakStep();
     l1.clear(); l2.clear(); two.assign(TX * TY, 0); one.assign(TX * TY, 0); bool any = false;
@@ -196,7 +196,7 @@ void Sheet::Data::step()
     for (int t = 0; t < TX * TY; ++t) { if (two[t]) l2.push_back(t); if (one[t]) l1.push_back(t); }
     room();
     const long A = slant ? long(S) * P + S : S, B = slant ? long(S) * P - S : long(S) * P;       // the two neighbours that a pixel gives to or takes from
-    const float reach = slant ? .17f : .24f, spread = slant ? .032f : .045f;                      // diagonal neighbours are further away
+    const float reach = slant ? .17f : .24f, thin = slant ? .032f : .045f, deep = slant ? .060f : .085f;                      // diagonal neighbours are further away
     const float leanA = (slant ? tx + ty : tx) * S, leanB = (slant ? ty - tx : ty) * S;
     int kinds[8], K = 0; for (int k = 0; k < 8; ++k) if (slot[k].used) kinds[K++] = k;
     const float *W = water.data(), *G = paper->grain.data(), *Lm = paper->limit.data(), *H = paper->hold.data(), *Pl = paper->pull.data(), *So = soak.data(); const uint8_t *Bn = ban.empty() ? nullptr : ban.data();
@@ -204,7 +204,7 @@ void Sheet::Data::step()
     Pool::get().run(int(l2.size()), [&](int n) { square(l2[n], [&](size_t o, int c) {
         for (int q = 0; q < K; ++q) { const float *a = slot[kinds[q]].floats.data() + o, *w0 = W + o; float *__restrict z = conc[kinds[q]].data() + o; for (int j = 0; j < c; ++j) z[j] = w0[j] > 1e-4f ? a[j] / w0[j] : 0.f; }
         auto flows = [&](long D, float lean, float *__restrict f, float *__restrict m) {
-            const float *w1 = W + o, *w2 = w1 + D, *wm = w1 + D / 2, *g1 = G + o, *g2 = g1 + D, *s1 = So + o, *s2 = s1 + D, *l1_ = Lm + o, *l2_ = l1_ + D, *h1 = H + o, *h2 = h1 + D; f += o; m += o;
+            const float *w1 = W + o, *w2 = w1 + D, *wm = w1 + D / 2, *g1 = G + o, *g2 = g1 + D, *s1 = So + o, *s2 = s1 + D, *l1_ = Lm + o, *l2_ = l1_ + D, *h1 = H + o, *h2 = h1 + D, *p1 = Pl + o; f += o; m += o;
             const float half = S > 1 ? 1.f : 0.f;
             for (int j = 0; j < c; ++j) {
                 const float wi = w1[j], wj = w2[j], sum = wi + wj, dp = wi - wj + .05f * std::min(1.f, sum) * (g1[j] - g2[j]) + lean * std::min(1.f, sum * sum);
@@ -213,7 +213,9 @@ void Sheet::Data::step()
                 const float open = std::min(1.f, std::max(0.f, (full - held) * 6)) * std::min(1.f, .06f + 2.6f * (1 - held) * (1 - held)), push = S == 1 && up > 1.7f + held ? .5f : 0.f;
                 const float gate = to > 1e-4f ? 1.f : creep ? std::max(open, push) : 0.f;
                 const float most = up * .2f, v = reach * dp * std::min(up, 1.f) * gate, path = half * (wm[j] > 1e-4f ? 0.f : 1.f);
-                f[j] = path > 0 ? 0.f : std::min(most, std::max(-most, v)); m[j] = path > 0 ? 0.f : spread * std::min(wi, wj);
+                f[j] = path > 0 ? 0.f : std::min(most, std::max(-most, v)); const float w = std::min(wi, wj), swim = std::min(1.f, std::max(0.f, (w - .15f) * 2));
+                // In deep water paint swims far and loses its shape, further in some places than in others. In a thin film it hardly moves.
+                m[j] = path > 0 ? 0.f : w * (thin + deep * swim * (.5f + .9f * p1[j]));
             }
             if (Bn) for (int j = 0; j < c; ++j) if (Bn[o + j] || Bn[o + j + D]) f[j] = m[j] = 0;
         };
@@ -242,7 +244,7 @@ void Sheet::Data::step()
                 v = v > 0 ? v : 0.f;
                 const float hollow = 1 - g[j], fall = std::min(.9f, sink + low * hollow * (.36f + .85f * pl[j]) + stick * rim[j] * (.03f + 1.15f * pl[j]));
                 const float rise = rim[j] > 0 ? 0.f : up * std::min(nw[j], 1.f) * std::max(.25f, 1 + keep * (.4f + .7f * pl[j]) * (.55f - hollow));
-                const float down = nw[j] > 0 ? v * fall - s[j] * rise : v;
+                const float down = nw[j] > 0 ? v * fall * (1 - .6f * std::min(1.f, nw[j]) * (rim[j] > 0 ? 0.f : 1.f)) - s[j] * rise : v;
                 a[j] = v - down; s[j] += down;
             }
         }
@@ -283,8 +285,9 @@ void Sheet::Data::paint(const Stroke &s)
     } else {
         for (const Pen &p : s.lines[0]) { if (!line.empty()) length += std::hypot(p.x - line.back().x, p.y - line.back().y); line.push_back({p.x, p.y, p.p, length}); }
         if (line.size() == 1) line.push_back({line[0].x + .01f, line[0].y, line[0].p, .01f});
-        const bool drawn = length > 1.2f * s.size && s.kind == Stroke::Line;
-        for (Point &p : line) if (drawn) p.p *= (.55f + .45f * smooth(0, .5f * s.size, p.a)) * (.30f + .70f * smooth(0, 1.1f * s.size, length - p.a));
+        const bool drawn = length > 1.2f * s.size && s.kind != Stroke::Fill;
+        const float thinner = .15f + .85f * smooth(3, 8, length / s.size);              // a long line ends in a point, a broad stroke keeps its width
+        for (Point &p : line) if (drawn) p.p *= 1 - thinner * (1 - (.55f + .45f * smooth(0, .5f * s.size, p.a)) * (.30f + .70f * smooth(0, 1.1f * s.size, length - p.a)));
         along.assign(cover.size(), 0.f); side.assign(cover.size(), 0.f); F near(cover.size(), 1e9f);
         for (size_t k = 0; k + 1 < line.size(); ++k) {
             const Point &a = line[k], &b = line[k + 1]; const float dx = b.x - a.x, dy = b.y - a.y, L2 = std::max(1e-6f, dx * dx + dy * dy), L = std::sqrt(L2), ra = s.size * .5f * (.10f + .90f * a.p), rb = s.size * .5f * (.10f + .90f * b.p), m = std::max(ra, rb) * 1.25f + 4;
@@ -294,8 +297,9 @@ void Sheet::Data::paint(const Stroke &s)
                 near[i] = dist / r; along[i] = a.a + t * L; side[i] = v;
                 // The border: uneven paper, and at both ends hairs of different length.
                 const bool end = (k == 0 && raw < 0) || (k + 2 == line.size() && raw > 1);
-                const float loose = std::min(9.f, .20f * r) * (noise(x / 11.f, y / 11.f, q + 1) - .5f) + std::min(4.f, .10f * r) * (noise(x / 4.f, y / 4.f, 25) - .5f) + (end && drawn ? r * .7f * (noise(v * 3.5f + 40, 0, q + 2) - .45f) : 0);
-                cover[i] = s.kind == Stroke::Lift ? 1 - smooth(r * .4f, r, dist) : 1 - smooth(-.8f, .8f, dist - r + 1 + loose);
+                const float loose = std::min(9.f, .20f * r) * (noise(x / 11.f, y / 11.f, q + 1) - .5f) + std::min(4.f, .10f * r) * (noise(x / 4.f, y / 4.f, 25) - .5f) + (end && drawn ? r * .7f * thinner * (noise(v * 3.5f + 40, 0, q + 2) - .45f) : 0);
+                const float rag = s.kind == Stroke::Lift ? std::min(5.f, 1.2f + .16f * r) * (noise(x / 9.f, y / 9.f, q + 5) - .5f) * 1.6f + (paper->grain[size_t(y + PAD) * P + x + PAD] - .5f) * std::min(4.f, .8f + .12f * r) : 0;      // the brush lifts unevenly, and less from the hollows
+                cover[i] = s.kind == Stroke::Lift ? 1 - smooth(r - std::min(.75f * r, 3 + .13f * r), r + .5f, dist + rag) * (1 - (drawn ? .55f * smooth(.45f, .8f, noise(along[i] / 38, v * .8f + 20, q + 6)) : 0)) : 1 - smooth(-.8f, .8f, dist - r + 1 + loose);
             }
         }
     }
@@ -314,7 +318,8 @@ void Sheet::Data::paint(const Stroke &s)
         }
         float wetness = s.wet;
         if (s.kind == Stroke::Line) {
-            const float run = along[c0] / (s.size * 13); wetness *= 1 - .45f * smooth(.15f, 1.1f, run);
+            const float run = along[c0] / (s.size * (9 + .1f * std::min(200.f, s.size)));      // a big brush holds more
+            wetness *= 1 - .45f * smooth(.15f, 1.1f, run);
             const float dryNow = std::min(1.f, broken + .55f * smooth(.75f, 1.8f, run) * smooth(1.6f, .8f, s.wet));
             if (dryNow > 0) {              // a brush with little water: hairs part, and only the tops of the paper are touched
                 const float v = side[c0] * s.size * .5f, hair = .6f * noise(v * .42f + 90, along[c0] / 130, q + 3) + .4f * noise(v * 1.1f + 30, along[c0] / 45, q + 4), top = paper->grain[i];
