@@ -5,13 +5,14 @@ try:
 except ImportError:            # fast tests import the pure modules without Krita
     Krita = None
 else:
-    from . import panel
+    from . import loader, panel
     from .listen import Core
 
     class KritaCore(Extension):
         def setup(self):
             panel.core = Core()
             panel.core.start()
+            loader.ready()          # the user's brushes can be ours, so they must be there from the start
 
         def createActions(self, window):
             action = window.createAction("krita_core_send", "Send to agent", "tools/scripts")

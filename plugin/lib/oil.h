@@ -85,7 +85,7 @@ inline float thread(int x, int y)         // the woven cloth
 {
     const float k = 6.2832f / (4.2f * SCALE), wob = .6f * noise(x * .02f / SCALE, y * .02f / SCALE, 91);
     const float a = std::sin(x * k + wob + .8f * noise(x * .1f / SCALE, y * .015f / SCALE, 92)), b = std::sin(y * k - wob + .8f * noise(x * .015f / SCALE, y * .1f / SCALE, 93));
-    return WEAVE * (.4f * std::max(a, b) + .3f * noise(x * .5f / SCALE, y * .5f / SCALE, 94) + .35f * noise(x * .16f / SCALE, y * .16f / SCALE, 95));
+    return WEAVE * (.22f * std::max(a, b) + .42f * noise(x * .5f / SCALE, y * .5f / SCALE, 94) + .35f * noise(x * .16f / SCALE, y * .16f / SCALE, 95));
 }
 
 // One stroke. Points can come one after the other, as from a pen. The end of a brush stroke looks different from
@@ -115,8 +115,8 @@ private:
 
     Brush b; float W, film; uint32_t q; int J, look, hold;
     std::vector<P> m_line; std::vector<Strip> m_comb; std::vector<float> m_flow;
-    Pen m_last{0, 0, 0}; bool m_any = false; float m_gone = 0;      // length since the last point of the line
-    int m_done = 0; bool m_landed = false, m_trial = false;
+    Pen m_last{0, 0, 0}; bool m_any = false; float m_gone = 0, m_most = 0;      // length since the last point of the line
+    int m_done = 0; bool m_landed = false, m_trial = false; float m_short = 1;      // m_short: below 1 in strokes shorter than the brush is wide
     int m_x0 = 1 << 30, m_y0 = 1 << 30, m_x1 = -1, m_y1 = -1;       // changed since the last run
     using Marks = std::vector<uint8_t>;
     std::vector<std::shared_ptr<Marks>> m_marks;                    // the cells this stroke changed, by tile

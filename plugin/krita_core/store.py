@@ -14,6 +14,7 @@ from .common import strokes as st
 from .errors import ToolError
 
 SECTION = st.section_key("")
+PAINT = "krita-mcp/paint/"  # thickness and unlit colour of a layer, written by the C++ library
 BAND = 256                  # rows of pixels per step
 BY_HAND = "by hand"         # instead of a checksum: the strokes do not explain all pixels of the layer
 
@@ -107,7 +108,7 @@ def remove_lost(doc):
     now = index(doc)
     ids = {nodes.layer_id(node) for _, node in nodes.walk(doc.rootNode())}
     keep = {name: s for name, s in now["sections"].items() if s["layer"] in ids}
-    lost = [key for key in doc.annotationTypes() if key.startswith(SECTION) and key[len(SECTION):] not in ids]
+    lost = [key for key in doc.annotationTypes() for start in (SECTION, PAINT) if key.startswith(start) and key[len(start):] not in ids]
     if lost or len(keep) < len(now["sections"]):
         for key in lost:
             doc.removeAnnotation(key)

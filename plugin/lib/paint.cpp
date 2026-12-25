@@ -538,7 +538,9 @@ CORE_API char *core_look(const char *docId, const char *text)
 {
     return guarded([&]() -> QJsonObject {
         KisImageSP image = imageOf(docId);
-        const QByteArray note = QJsonDocument(QJsonDocument::fromJson(text).object()).toJson(QJsonDocument::Compact);
+        QJsonObject how = QJsonDocument::fromJson(wet::lookOf(image)).object(), given = QJsonDocument::fromJson(text).object();
+        for (auto i = given.begin(); i != given.end(); ++i) how[i.key()] = i.value();          // the rest stays
+        const QByteArray note = QJsonDocument(how).toJson(QJsonDocument::Compact);
         if (!image->tryBarrierLock()) return {{"done", false}, {"busy", true}};
         QJsonArray layers, areas, kept; QList<QPair<KisNodeSP, QRect>> dirty;
         auto *step = new KUndo2Command(kundo2_noi18n("Agent: light"));

@@ -5,7 +5,7 @@ from contextlib import contextmanager
 
 from krita import InfoObject, Krita
 
-from . import nodes, paths, store
+from . import loader, nodes, paths, store
 from .errors import ToolError
 
 KRA = ".kra"
@@ -132,6 +132,8 @@ def save(session, doc, path=None, close=False):
     if full != own and full in nodes.open_documents():
         raise ToolError(f"{path} is open as another drawing. Choose another name.")
     yield from nodes.idle(doc)
+    if full.lower().endswith(KRA) and loader.library:
+        yield from loader.when_free("core_store_paint", nodes.layer_id(doc.rootNode()))
     os.makedirs(os.path.dirname(full), exist_ok=True)
     paths.keep_previous(full)
     settings = InfoObject()

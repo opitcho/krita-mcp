@@ -18,7 +18,7 @@ Sweep::Sweep(const Brush &brush) : b(brush)
         const float v = (j - (J - 1) * .5f) / W;                        // -0.58 to 0.58
         Strip &s = m_comb[j];
         s.load = b.load * clamp(1 + .55f * noise(v * 5, 3, q) + .35f * noise(v * 17 * tufts, 5, q), .15f, 2);
-        s.reach = .22f + .20f * noise(v * 6, 11, q) + .22f * noise(v * 26 * tufts, 12, q) + .16f * noise(v * W * .45f, 13, q) + 1.1f * std::pow(std::fabs(v) * 1.82f, 12.f);
+        s.reach = .22f + .20f * noise(v * 6, 11, q) + .22f * noise(v * 26 * tufts, 12, q) + .07f * noise(v * W * .45f, 13, q) + 1.1f * std::pow(std::fabs(v) * 1.82f, 12.f);
         s.spill = 0;
         s.lag = W * (.05f * noise(v * 7, 14, q) + .07f * noise(v * 24 * tufts, 15, q) + .04f * noise(v * 60, 16, q));     // bristles start and end at different places
         s.begin = W * clamp(.05f + .06f * noise(v * 4, 19, q) + .012f * noise(v * 15, 20, q) + .25f * v * v, 0, .2f);
@@ -34,6 +34,7 @@ void Sweep::point(float x, float y, float p) { m_line.push_back({x, y, p, 1, 0})
 
 void Sweep::add(const Pen &p)
 {
+    m_most = std::max(m_most, p.p);
     if (!m_any) { m_any = true; m_last = p; point(p.x, p.y, p.p); m_gone = 0; return; }
     const float d = std::hypot(p.x - m_last.x, p.y - m_last.y);
     if (d < 1e-4f) { m_last.p = p.p; return; }
@@ -63,14 +64,14 @@ QRect Sweep::run(wet::Work &w, bool end, bool trial)
 {
     m_trial = trial; m_x0 = m_y0 = 1 << 30; m_x1 = m_y1 = -1;
     if (end && m_any && m_line.size() < 4) {                             // a dot: a very short dab
-        const Pen c = m_last; m_line.clear(); const int n = std::max(4, int(W * .24f));
+        Pen c = m_last; c.p = std::max(m_most, .75f); m_line.clear(); const int n = std::max(4, int(W * .6f));
         for (int i = 0; i < n; ++i) point(c.x + i - n * .5f, c.y, c.p);
     }
     const int N = int(m_line.size()), stop = end ? N - 1 : N - 1 - hold;
     if (stop > m_done) {
         turn(m_done, end ? N : stop + 2);
         const auto quiet = [&](uint32_t s) { return .75f + .45f * noise(1, 2, s); };
-        if (!m_landed) { m_landed = true; if (!b.erase) squeeze(w, m_line[0], -1, step(.5f, 1.6f, b.load) * step(.15f, .7f, m_line[0].p) * quiet(q), q + 100); }
+        if (!m_landed) { m_landed = true; if (end) m_short = clamp(N / (1.5f * W), .1f, 1); if (!b.erase) squeeze(w, m_line[0], -1, step(.5f, 1.6f, b.load) * step(.15f, .7f, m_line[0].p) * quiet(q) * .75f, q + 100); }
         const float still = end ? step(.35f, .7f, m_line[N - 1].p) : 1;  // still pressed at the end, or lifted
         for (; m_done < stop; ++m_done) sweep(w, m_done, end ? N : N + (1 << 20), still);
     }
@@ -138,7 +139,7 @@ void Sweep::squeeze(wet::Work &w, const P &c, float way, float strength, uint32_
 // One step of the comb. Every cell between two positions is visited once. `last` is the number of points of the stroke.
 void Sweep::sweep(wet::Work &w, int i, int last, float still)
 {
-    const float runs = std::max(.5f, b.length) * W, tufts = clamp(b.bristles, 4, 400) / 40, fineness = W * .45f, deepness = clamp(b.relief, 0, 2);
+    const float runs = std::max(.5f, b.length) * (W + 50), tufts = clamp(b.bristles, 4, 400) / 40, fineness = W * .45f, deepness = clamp(b.relief, 0, 2);
     const int known = int(m_line.size());
     const P &a = m_line[i], &c1 = m_line[i + 1];
     const float S = i / W, mx = (a.x + c1.x) * .5f, my = (a.y + c1.y) * .5f, toEnd = float(last - 1 - i) / W;
@@ -155,16 +156,16 @@ void Sweep::sweep(wet::Work &w, int i, int last, float still)
             const float wander = v + .018f * noise(S * .9f, v * 3, q + 30) + .006f * noise(S * 4, v * 9, q + 31);
             const int j = int(std::lround(wander * W + (J - 1) * .5f));
             if (j < 0 || j >= J) continue;
-            Strip &br = m_comb[j]; if (i < br.begin) continue;
+            Strip &br = m_comb[j]; if (i < br.begin * m_short) continue;
             Cell &p = *at(w, x, y);
 
             // Does this bristle touch? Long ones reach first; paint on the brush fills the valleys of the cloth.
             const float full = std::min(1.f, br.load), bare = p.dry > .5f ? 0 : std::exp(-p.h / (1.2f * WEAVE)), relief = bare > .02f ? thread(x, y) / WEAVE * bare : 0;
-            const float soft = step(0, .12f, (i - br.begin) / W), press = m_line[std::clamp(int(i + 2 * br.lag * step(.3f, 1.2f, S)), 0, known - 1)].p;
-            const float touch = step(-.07f, .11f, 1.25f * press - br.reach * (1.45f - .5f * full) + .22f * relief - .2f + .35f * full - .75f * (1 - full) * (1 - full)) * mixf(step(0, .10f, toEnd - br.lift), 1, still);
+            const float soft = step(0, .12f * m_short, (i - br.begin * m_short) / W), press = m_line[std::clamp(int(i + 2 * br.lag * step(.3f, 1.2f, S)), 0, known - 1)].p;
+            const float touch = step(-.07f, .11f, 1.25f * press - br.reach * (1.45f - .5f * full) + .22f * relief - .2f + .35f * full - .95f * (1 - full) * (1 - full)) * mixf(step(0, .10f * m_short, toEnd - br.lift * m_short), 1, still);
             if (touch <= 0) continue;
             if (b.erase) {
-                p.h *= 1 - .85f * touch; p.dry *= 1 - .85f * touch; if (p.h < .02f && p.dry < .02f) p = Cell{};
+                p.h *= 1 - .97f * touch; p.dry *= 1 - .97f * touch; if (p.h < .02f && p.dry < .02f) p = Cell{};
                 touched(w, x, y); continue;
             }
 
@@ -184,7 +185,7 @@ void Sweep::sweep(wet::Work &w, int i, int last, float still)
                 p.h -= take; p.top = blend(p.top, p.deep, .25f);
             }
             // Give: what the brush carries, more under ridges than in furrows. Pushed paint falls behind unevenly.
-            const float put = touch * film * clamp(1 + 1.05f * mark, .10f, 3) * std::pow(clamp(br.load, 0, 2.2f), .8f) / (1 + .55f * p.h / film);
+            const float put = touch * film * clamp(1 + 1.05f * mark, .22f, 3) * std::pow(clamp(br.load, 0, 2.2f), .55f) / (1 + .55f * p.h / film);
             float extra = 0;
             if (br.spill > film * 1.2f) { extra = br.spill * clamp(.05f + .06f * noise(v * 9, S * 1.6f, q + 46), 0, 1) * touch; br.spill -= extra; }
             const float give = put + extra + fold * touch * film * 2.6f * full * deepness; const bool on = p.h > .05f * film;
@@ -278,7 +279,7 @@ QImage picture(const wet::Paint &paint, const QRect &px, const Look &how)
                     float shade = 0;                                     // the shadow of thicker paint towards the light
                     if (strength > 0) for (int n = 1; n <= 14; ++n) { const float d = n * SCALE * .9f; shade = std::max(shade, (at(int(x + cx * d), int(y - cy * d)) - here - d * slope) / (1.5f * SCALE)); }
                     shade = clamp(shade, 0, 1) * .55f * strength;
-                    const float body = step(.05f, .75f, p.h / SCALE), full = body + p.dry * (1 - body), alpha = full + (1 - full) * shade * .5f;       // thick paint also throws a shadow on the bare canvas
+                    const float body = step(.02f, .40f, p.h / SCALE), full = body + p.dry * (1 - body), alpha = full + (1 - full) * shade * .5f;       // thick paint also throws a shadow on the bare canvas
                     if (alpha <= 0) continue;
                     float rgb[3] = {0, 0, 0}, below[3];
                     if (body > 0) { unpigment(p.top, rgb); for (float &c : rgb) c *= body; }

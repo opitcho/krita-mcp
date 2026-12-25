@@ -19,7 +19,8 @@ namespace wet {
 qint64 bytes() { return Tile::alive; }
 
 namespace {
-const qint64 MOST_BYTES = 384ll << 20;    // older states are dropped above this
+const qint64 MOST_BYTES = 384ll << 20;    // older states are dropped above this, but the layer that is painted now keeps some
+const int LEAST_STATES = 6;
 const int MOST_STATES = 24;               // for each layer
 const char *const KEY = "krita-mcp/paint/";
 
@@ -88,11 +89,11 @@ void repair(Paint &p, KisPaintDeviceSP before, KisPaintDeviceSP now)
     work.store();
 }
 
-void dropOld()
+void dropOld(const Layer *current)
 {
     while (Tile::alive > MOST_BYTES) {
         Layer *from = nullptr;
-        for (auto &d : memory) for (auto &l : d) if (l.states.size() > 1 && (!from || l.states.first().turn < from->states.first().turn)) from = &l;
+        for (auto &d : memory) for (auto &l : d) if (l.states.size() > (&l == current ? LEAST_STATES : 1) && (!from || l.states.first().turn < from->states.first().turn)) from = &l;
         if (!from) return;
         from->states.removeFirst();
     }
@@ -187,7 +188,7 @@ void remember(KisPaintDeviceSP device, KisImageSP image, const QUuid &layer, con
         QMutexLocker l(&lock); Layer &known = memory[doc][layer]; s.turn = ++turns; known.readFile = true;
         for (int i = known.states.size() - 1; i >= 0; --i) if (known.states[i].stamp == s.stamp) known.states.removeAt(i);
         known.states << s; while (known.states.size() > MOST_STATES) known.states.removeFirst();
-        soon = known.saved; known.saved = false; dropOld();
+        soon = known.saved; known.saved = false; dropOld(&known);
     }
     if (soon) storeSoon(doc, layer, 1500);
 }
@@ -213,9 +214,8 @@ void setLook(KisImageSP image, const QByteArray &note) { image->addAnnotation(Ki
 
 QList<QUuid> layersWithPaint(KisImageSP image)
 {
-    QMutexLocker l(&lock); QList<QUuid> found = memory.value(image->root()->uuid()).keys(); const QString key = KEY;
-    for (auto a = image->beginAnnotations(); a != image->endAnnotations(); ++a)
-        if ((*a)->type().startsWith(key)) { const QUuid id((*a)->type().mid(key.size())); if (!found.contains(id)) found << id; }
+    QMutexLocker l(&lock); const auto known = memory.value(image->root()->uuid()); QList<QUuid> found;
+    KisLayerUtils::recursiveApplyNodes(KisNodeSP(image->root()), [&](KisNodeSP n) { if (known.contains(n->uuid()) || image->annotation(KEY + n->uuid().toString())) found << n->uuid(); });
     return found;
 }
 const Engine *engineOf(KisImageSP image, const QUuid &layer)
