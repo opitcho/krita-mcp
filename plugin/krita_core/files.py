@@ -4,6 +4,7 @@ import os
 from contextlib import contextmanager
 
 from krita import InfoObject, Krita
+from PyQt5.QtWidgets import QApplication
 
 from . import loader, nodes, paths, store
 from .errors import ToolError
@@ -148,6 +149,8 @@ def save(session, doc, path=None, close=False):
     if not done:
         raise ToolError(f"Krita could not write {os.path.relpath(full, paths.folder())}. The previous version is still there.")
     if close:
+        while QApplication.mouseButtons():      # Krita ends when a drawing closes while the user drags something in it
+            yield from nodes.breathe(doc, "waiting")
         yield from nodes.idle(doc)
         if doc.modified():
             raise ToolError("The drawing is saved, but somebody changed it in the meantime, so it stays open.")
