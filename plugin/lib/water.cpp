@@ -16,6 +16,7 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <sstream>
 #include <thread>
 
 namespace water {
@@ -140,13 +141,13 @@ struct Sheet::Data {
     F water, soak, dry[3], ease;                             // on the paper, in the paper, dry paint as swallowed light, how easily that lifts (times amount)
     struct Slot { Paint paint; bool used = false; F floats, settled; } slot[8];
     std::vector<uint8_t> ban;                                // with border: 1 where water may not go
-    std::vector<uint8_t> film, damp;                         // squares with water on them, in them
+    std::vector<uint8_t> film, damp, moved;                  // squares with water on them, in them; squares that changed since round()
     float tx = 0, ty = 0; int clock = 0; Area touched{1 << 30, 1 << 30, 0, 0};
     F fa, fb, ma, mb, next, drink, conc[8]; std::vector<uint8_t> two, one; std::vector<int> l2, l1;           // room to work in, not part of the state
 
     Data(int w_, int h_) : w(w_), h(h_), P(w_ + 2 * PAD), Q(h_ + 2 * PAD), TX((P + TILE - 1) / TILE), TY((Q + TILE - 1) / TILE), paper(paperFor(P, Q))
-    { for (F *f : {&water, &soak, &dry[0], &dry[1], &dry[2], &ease}) f->assign(size_t(P) * Q, 0.f); film.assign(TX * TY, 0); damp.assign(TX * TY, 0); }
-    void touch(int x0, int y0, int x1, int y1) { touched = {std::min(touched.x0, x0), std::min(touched.y0, y0), std::max(touched.x1, x1), std::max(touched.y1, y1)}; }
+    { for (F *f : {&water, &soak, &dry[0], &dry[1], &dry[2], &ease}) f->assign(size_t(P) * Q, 0.f); film.assign(TX * TY, 0); damp.assign(TX * TY, 0); moved.assign(TX * TY, 0); }
+    void touch(int x0, int y0, int x1, int y1) { for (int y = std::max(0, y0 + PAD) / TILE; y <= std::min(Q - 1, y1 - 1 + PAD) / TILE; ++y) for (int x = std::max(0, x0 + PAD) / TILE; x <= std::min(P - 1, x1 - 1 + PAD) / TILE; ++x) moved[y * TX + x] = 1; touched = {std::min(touched.x0, x0), std::min(touched.y0, y0), std::max(touched.x1, x1), std::max(touched.y1, y1)}; }
     void room() { for (F *f : {&fa, &fb, &ma, &mb, &next, &drink}) if (f->empty()) f->assign(size_t(P) * Q, 0.f); for (int k = 0; k < 8; ++k) if (slot[k].used && conc[k].empty()) conc[k].assign(size_t(P) * Q, 0.f); }
     template <class T> void square(int t, T f) const           // f(first pixel, count) for each row of a square, inside the sheet
     {
@@ -181,7 +182,7 @@ void Sheet::Data::soakStep()
             next[i] = std::max(0.f, (water[i] > 0 ? v : v * .9925f) - .0001f);
         }
     }); });
-    Pool::get().run(int(list.size()), [&](int n) { float most = 0; square(list[n], [&](size_t o, int c) { for (int j = 0; j < c; ++j) { soak[o + j] = next[o + j] > .004f ? next[o + j] : 0; most = std::max(most, soak[o + j]); } }); damp[list[n]] = most > 0; });
+    Pool::get().run(int(list.size()), [&](int n) { float most = 0; square(list[n], [&](size_t o, int c) { for (int j = 0; j < c; ++j) { soak[o + j] = next[o + j] > .004f ? next[o + j] : 0; most = std::max(most, soak[o + j]); } }); damp[list[n]] = most > 0; moved[list[n]] = 1; });
 }
 
 void Sheet::Data::step()
@@ -330,6 +331,7 @@ void Sheet::Data::paint(const Stroke &s)
 
 void Sheet::Data::dryPaint()                                  // what is left becomes dry paint
 {
+    bool any = false; for (Slot &t : slot) any |= t.used; if (any) touch(0, 0, w, h);
     for (Slot &t : slot) if (t.used) {
         Pool::get().run(TX * TY, [&](int n) { square(n, [&](size_t o, int c) { for (int j = 0; j < c; ++j) { const float a = t.settled[o + j] + t.floats[o + j]; if (a <= 0) continue; float all = 0; for (int k = 0; k < 3; ++k) { dry[k][o + j] += a * t.paint.absorb[k]; all += a * t.paint.absorb[k]; } ease[o + j] += all * t.paint.lift; } }); });
         t.used = false; F().swap(t.settled); F().swap(t.floats);
@@ -389,33 +391,40 @@ void Sheet::fromPixels(const Area &a, const uint8_t *px)
         d->ease[i] = .6f * all;
     }
 }
-size_t Sheet::bytes() const { size_t n = 6; for (auto &t : d->slot) if (t.used) n += 2; if (!d->fa.empty()) n += 6; for (auto &c : d->conc) n += !c.empty(); return n * d->P * d->Q * 4; }
-
-// Bytes: sizes, clock, tilt, which paints are wet, then every field without its zeros (runs of zeros become one number).
-namespace {
-struct Out { std::vector<uint8_t> b; template <class T> void put(const T &v) { const uint8_t *p = reinterpret_cast<const uint8_t *>(&v); b.insert(b.end(), p, p + sizeof(T)); }
-    void field(const F &f) { size_t i = 0; while (i < f.size()) { size_t z = i; while (z < f.size() && f[z] == 0) ++z; size_t e = z; while (e < f.size() && !(f[e] == 0 && (e + 1 >= f.size() || f[e + 1] == 0))) ++e; put(uint32_t(z - i)); put(uint32_t(e - z)); const uint8_t *p = reinterpret_cast<const uint8_t *>(f.data() + z); b.insert(b.end(), p, p + (e - z) * 4); i = e; } } };
-struct In { const std::vector<uint8_t> &b; size_t at = 0; bool ok = true; template <class T> T get() { T v{}; if (at + sizeof(T) > b.size()) { ok = false; return v; } std::memcpy(&v, b.data() + at, sizeof(T)); at += sizeof(T); return v; }
-    void field(F &f) { size_t i = 0; while (ok && i < f.size()) { const size_t z = get<uint32_t>(), e = get<uint32_t>(); if (!ok || z + e == 0 || i + z + e > f.size() || at + e * 4 > b.size()) { ok = false; return; } std::memcpy(f.data() + i + z, b.data() + at, e * 4); at += e * 4; i += z + e; } } };
-}
-std::vector<uint8_t> Sheet::save() const
+void Sheet::get(int x, int y, int n, float *c) const
 {
-    Out o; o.put(uint32_t(0x57415445)); o.put(uint32_t(RULES)); o.put(d->w); o.put(d->h); o.put(d->clock); o.put(d->tx); o.put(d->ty);
-    for (auto &t : d->slot) { o.put(uint32_t(t.used)); if (!t.used) continue; o.put(uint32_t(t.paint.name.size())); o.b.insert(o.b.end(), t.paint.name.begin(), t.paint.name.end()); for (float v : t.paint.absorb) o.put(v); o.put(t.paint.sink); o.put(t.paint.grain); o.put(t.paint.edge); o.put(t.paint.lift); }
-    for (const F *f : {&d->water, &d->soak, &d->dry[0], &d->dry[1], &d->dry[2], &d->ease}) o.field(*f);
-    for (auto &t : d->slot) if (t.used) { o.field(t.floats); o.field(t.settled); }
-    return o.b;
+    const size_t o = size_t(y + PAD) * d->P + x + PAD; const F *f[6] = {&d->water, &d->soak, &d->dry[0], &d->dry[1], &d->dry[2], &d->ease};
+    for (int j = 0; j < n; ++j) for (int k = 0; k < 6; ++k) c[j * CHANNELS + k] = (*f[k])[o + j];
+    for (int k = 0; k < 8; ++k) { const Data::Slot &t = d->slot[k]; for (int j = 0; j < n; ++j) { c[j * CHANNELS + 6 + 2 * k] = t.used ? t.floats[o + j] : 0; c[j * CHANNELS + 7 + 2 * k] = t.used ? t.settled[o + j] : 0; } }
 }
-std::unique_ptr<Sheet> Sheet::load(const std::vector<uint8_t> &bytes)
+void Sheet::set(int x, int y, int n, const float *c)
 {
-    In i{bytes}; if (i.get<uint32_t>() != 0x57415445 || i.get<uint32_t>() != uint32_t(RULES)) return nullptr;
-    const int w = i.get<int>(), h = i.get<int>(); if (!i.ok || w < 1 || h < 1 || w > 16384 || h > 16384) return nullptr;
-    std::unique_ptr<Sheet> s(new Sheet(w, h)); Data &d = *s->d; d.clock = i.get<int>(); d.tx = i.get<float>(); d.ty = i.get<float>();
-    for (auto &t : d.slot) { t.used = i.get<uint32_t>(); if (!t.used) continue; const uint32_t n = i.get<uint32_t>(); if (!i.ok || n > 60 || i.at + n > bytes.size()) return nullptr; t.paint.name.assign(bytes.begin() + i.at, bytes.begin() + i.at + n); i.at += n; for (float &v : t.paint.absorb) v = i.get<float>(); t.paint.sink = i.get<float>(); t.paint.grain = i.get<float>(); t.paint.edge = i.get<float>(); t.paint.lift = i.get<float>(); t.floats.assign(size_t(d.P) * d.Q, 0.f); t.settled = t.floats; }
-    for (F *f : {&d.water, &d.soak, &d.dry[0], &d.dry[1], &d.dry[2], &d.ease}) i.field(*f);
-    for (auto &t : d.slot) if (t.used) { i.field(t.floats); i.field(t.settled); }
-    if (!i.ok) return nullptr;
-    for (int t = 0; t < d.TX * d.TY; ++t) d.square(t, [&](size_t o, int c) { for (int j = 0; j < c; ++j) { d.film[t] |= d.water[o + j] > 0; d.damp[t] |= d.soak[o + j] > 0; } });
-    return s;
+    const size_t o = size_t(y + PAD) * d->P + x + PAD; F *f[6] = {&d->water, &d->soak, &d->dry[0], &d->dry[1], &d->dry[2], &d->ease};
+    for (int j = 0; j < n; ++j) for (int k = 0; k < 6; ++k) (*f[k])[o + j] = c[j * CHANNELS + k];
+    for (int k = 0; k < 8; ++k) if (d->slot[k].used) for (int j = 0; j < n; ++j) { d->slot[k].floats[o + j] = c[j * CHANNELS + 6 + 2 * k]; d->slot[k].settled[o + j] = c[j * CHANNELS + 7 + 2 * k]; }
+    for (int j = 0; j < n; ++j) if (c[j * CHANNELS] > 0 || c[j * CHANNELS + 1] > 0) { const int t = (y + PAD) / TILE * d->TX + (x + j + PAD) / TILE; if (c[j * CHANNELS] > 0) d->film[t] = 1; d->damp[t] = 1; }
+}
+std::string Sheet::note() const
+{
+    std::ostringstream o; o.precision(9); o << RULES << ' ' << d->clock << ' ' << d->tx << ' ' << d->ty;
+    for (int k = 0; k < 8; ++k) if (d->slot[k].used) { const Paint &p = d->slot[k].paint; o << '\n' << k; for (float v : {p.absorb[0], p.absorb[1], p.absorb[2], p.sink, p.grain, p.edge, p.lift}) o << ' ' << v; o << ' ' << p.name; }
+    return o.str();
+}
+bool Sheet::setNote(const std::string &note)
+{
+    std::istringstream all(note); std::string line; if (!std::getline(all, line)) return false;
+    std::istringstream l(line); int rules; if (!(l >> rules >> d->clock >> d->tx >> d->ty) || rules != RULES) return false;
+    while (std::getline(all, line)) {
+        std::istringstream i(line); int k; Paint p; if (!(i >> k >> p.absorb[0] >> p.absorb[1] >> p.absorb[2] >> p.sink >> p.grain >> p.edge >> p.lift) || k < 0 || k > 7) return false;
+        std::getline(i >> std::ws, p.name); Data::Slot &t = d->slot[k]; t.paint = p; t.used = true; t.floats.assign(size_t(d->P) * d->Q, 0.f); t.settled = t.floats;
+    }
+    return true;
+}
+void Sheet::round()
+{
+    std::vector<F *> f = {&d->water, &d->soak, &d->dry[0], &d->dry[1], &d->dry[2], &d->ease}; for (auto &t : d->slot) if (t.used) { f.push_back(&t.floats); f.push_back(&t.settled); }
+    std::vector<int> list; for (int t = 0; t < d->TX * d->TY; ++t) if (d->moved[t]) list.push_back(t);
+    Pool::get().run(int(list.size()), [&](int n) { for (F *one : f) d->square(list[n], [&](size_t o, int c) { float *v = one->data() + o; for (int j = 0; j < c; ++j) v[j] = float(__fp16(v[j])); }); });
+    std::fill(d->moved.begin(), d->moved.end(), 0);
 }
 } // namespace water

@@ -22,7 +22,7 @@ int main(int argc, char **argv)
             if (c[0] == '#') { const long v = strtol(c.c_str() + 1, nullptr, 16); k.mix = water::mixOf((v >> 16) / 255.f, ((v >> 8) & 255) / 255.f, (v & 255) / 255.f); } else { for (char &x : c) if (x == '_') x = ' '; k.mix = water::mixOf(c); }
             k.lines.emplace_back(n); for (auto &p : k.lines[0]) l >> p.x >> p.y >> p.p; s->paint(k); s->wait(2);
         }
-        most = std::max(most, std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count());
+        s->round(); most = std::max(most, std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count());
     }
     s->dry(); const double all = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     const auto px = s->pixels({0, 0, s->width(), s->height()}); std::ofstream o(argv[2], std::ios::binary); o << "P6\n" << s->width() << " " << s->height() << "\n255\n";

@@ -9,6 +9,7 @@
 
 namespace water {
 
+const int CHANNELS = 22;             // water on and in the paper, dry paint (3), how easily it lifts, 8 paints that float and have settled
 const int RULES = 1;                 // stored with every stroke. A change that gives other pixels needs a new number
 
 // How a pigment behaves. 1 is ordinary. absorb: how much red, green and blue light one full layer swallows.
@@ -47,9 +48,12 @@ public:
     Area changed();                                          // since the last call, in pixels
     std::vector<uint8_t> pixels(const Area &a) const;        // straight RGBA. Over white, or multiplied, it is the painted paper
     void fromPixels(const Area &a, const uint8_t *rgba);     // dry paint from a picture
-    std::vector<uint8_t> save() const;                       // everything, as bytes
-    static std::unique_ptr<Sheet> load(const std::vector<uint8_t> &bytes);
-    size_t bytes() const;                                    // memory in use
+    // The whole state: CHANNELS numbers for each pixel, and a note about clock, tilt and the wet paints.
+    void get(int x, int y, int count, float *cells) const;
+    void set(int x, int y, int count, const float *cells);
+    std::string note() const;
+    bool setNote(const std::string &note);                   // before `set`. False if other rules made it
+    void round();                                            // to the precision of the store, so that stopping and going on changes nothing
     long steps = 0;                                          // how many were computed, for measuring
 private:
     struct Data; std::unique_ptr<Data> d;
