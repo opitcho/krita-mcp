@@ -7,6 +7,7 @@
 #include "water_job.h"
 
 #include <QBuffer>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QLabel>
 #include <QVBoxLayout>
@@ -14,6 +15,7 @@
 
 #include <KisGlobalResourcesInterface.h>
 #include <KisOptimizedBrushOutline.h>
+#include <KisResourceLocator.h>
 #include <KisResourceModel.h>
 #include <KisRunnableStrokeJobData.h>
 #include <KoColor.h>
@@ -225,13 +227,28 @@ QImage icon()
 }
 } // namespace
 
+// When Krita makes its list of brushes anew, for example after an update, it does not know our engine yet and leaves out
+// the brushes that use it. Their files are still there, so they are added again.
+void addLostBrushes(KisResourceModel &model)
+{
+    QDir folder(KisResourceLocator::instance()->resourceLocationBase() + "/" + ResourceType::PaintOpPresets);
+    for (const QString &name : folder.entryList({"*.kpp"}, QDir::Files)) {
+        if (!model.resourcesForFilename(name).isEmpty()) continue;
+        QFile file(folder.filePath(name)); if (!file.open(QIODevice::ReadOnly)) continue;
+        QByteArray data = file.readAll(); file.close(); QBuffer look(&data); look.open(QIODevice::ReadOnly);
+        KisPaintOpPresetSP p(new KisPaintOpPreset(name)); if (!p->loadFromDevice(&look, KisGlobalResourcesInterface::instance()) || p->paintOp().id() != WATER) continue;
+        const QString aside = folder.filePath(name + ".old"); QFile::remove(aside); if (!QFile::rename(folder.filePath(name), aside)) continue;       // Krita does not import over a file it does not know
+        QBuffer in(&data); in.open(QIODevice::ReadOnly); if (model.importResource(name, &in, true)) QFile::remove(aside); else QFile::rename(aside, folder.filePath(name));
+    }
+}
+
 void addWaterEngine() { wet::add(&engine); auto *all = KisPaintOpRegistry::instance(); if (!all->contains(WATER)) all->add(WATER, new WaterFactory()); }
 
 // Adds the engine, and the one brush that uses it. Others are made from it with core_brush.
 CORE_API char *core_water_engine()
 {
     return guarded([]() -> QJsonObject {
-        addWaterEngine(); KisResourceModel model(ResourceType::PaintOpPresets);
+        addWaterEngine(); KisResourceModel model(ResourceType::PaintOpPresets); addLostBrushes(model);
         if (model.resourcesForName(BRUSH).isEmpty()) {
             KisPaintOpPresetSP p(new KisPaintOpPreset("w_watercolour.kpp")); auto fresh = KisPaintOpRegistry::instance()->createSettings(KoID(WATER), KisGlobalResourcesInterface::instance()); fresh->setProperty("paintop", WATER); p->setSettings(fresh); p->setPaintOp(KoID(WATER, "Watercolour"));
             auto s = p->settings(); s->setProperty("paintop", WATER); s->setPaintOpSize(40); s->setProperty("Water/water", 1.2); s->setProperty("Water/pigment", .8); s->setProperty("Water/dryness", 0.0); s->setProperty("Water/paint", ""); p->setName(BRUSH); p->setImage(icon()); p->setValid(true);

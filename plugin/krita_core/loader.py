@@ -34,7 +34,7 @@ from .errors import ToolError
 BUILT_FOR = "5.3.5"
 FUNCTIONS = ("core_paint", "core_place", "core_cancel", "core_snapshot", "core_frame",
              "core_brush", "core_presets", "core_brush_file", "core_water_engine", "core_water_dry", "core_store_paint")
-WATER_BRUSH = "w) Watercolour"
+WATER_FILE = "w_watercolour.kpp"
 library = None
 reason = None           # why there is no library
 crashed = False         # the user can turn it on again
@@ -102,7 +102,8 @@ def load_if_used_before():
     """When Krita starts: our watercolour brush only works by hand while the library is loaded."""
     from krita import Krita
     try:
-        if WATER_BRUSH in Krita.instance().resources("preset"):
+        folder = os.path.join(Krita.instance().getAppDataLocation(), "paintoppresets")
+        if os.path.exists(os.path.join(folder, WATER_FILE)):
             ready()
     except Exception as err:                    # Krita must start in any case
         print("krita-mcp:", err)
