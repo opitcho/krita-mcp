@@ -9,6 +9,8 @@
 #include "wet_store.h"
 
 #include <QBuffer>
+#include <QDir>
+#include <QSet>
 #include <QElapsedTimer>
 #include <QFormLayout>
 #include <QDoubleSpinBox>
@@ -22,6 +24,7 @@
 #include <KoColor.h>
 #include <KoCompositeOpRegistry.h>
 #include <KoResourceLoadResult.h>
+#include <KoResourcePaths.h>
 #include <kis_distance_information.h>
 #include <kis_paint_information.h>
 #include <kis_painter.h>
@@ -185,12 +188,37 @@ QImage icon()
 }
 } // namespace
 
+// When Krita makes its list of resources again, for example after an update, it does that before this library is loaded.
+// It does not know the engine yet and leaves out every brush that uses it. The files are still there, so they are added here.
+static void findLostBrushes(KisResourceModel &model)
+{
+    KisResourceModel all(ResourceType::PaintOpPresets); all.setResourceFilter(KisResourceModel::ShowAllResources);
+    QSet<QString> known;
+    for (int i = 0; i < all.rowCount(); ++i) known << all.data(all.index(i, 0), Qt::UserRole + KisAbstractResourceModel::Filename).toString();
+    const QDir folder(KoResourcePaths::getAppDataLocation() + "/" + ResourceType::PaintOpPresets);
+    for (const QString &name : folder.entryList({"*.kpp"}, QDir::Files)) {
+        if (known.contains(name)) continue;
+        QFile file(folder.filePath(name)); if (!file.open(QIODevice::ReadOnly)) continue;
+        QByteArray data = file.readAll(); file.close();
+        QBuffer in(&data); in.open(QIODevice::ReadOnly);
+        KisPaintOpPreset preset(name);
+        if (!preset.loadFromDevice(&in, KisGlobalResourcesInterface::instance()) || preset.paintOp().id() != oil::ENGINE.id) continue;
+        // Krita does not import over a file that is not in its list, so the file steps aside for a moment.
+        const QString aside = file.fileName() + ".aside";
+        if (!QFile::rename(file.fileName(), aside)) continue;
+        in.seek(0);
+        if (model.importResource(name, &in, false)) QFile::remove(aside);
+        else if (!QFile::exists(file.fileName())) QFile::rename(aside, file.fileName());
+    }
+}
+
 void addOilEngine()
 {
     wet::add(&oil::ENGINE);
     auto *engines = KisPaintOpRegistry::instance();
     if (!engines->contains(oil::ENGINE.id)) engines->add(oil::ENGINE.id, new OilFactory());
     KisResourceModel model(ResourceType::PaintOpPresets);
+    findLostBrushes(model);
     if (!model.resourcesForName(BRUSH).isEmpty()) return;
     KisPaintOpPresetSP p(new KisPaintOpPreset("oil.kpp"));
     auto settings = engines->createSettings(KoID(oil::ENGINE.id), KisGlobalResourcesInterface::instance()); settings->setProperty("paintop", oil::ENGINE.id);
