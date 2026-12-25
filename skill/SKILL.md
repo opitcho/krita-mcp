@@ -7,13 +7,13 @@ compatibility: Needs the krita-mcp server and Krita 5.3.5.
 
 # Drawing in Krita
 
-You draw with strokes: lists of points with pressure, painted by Krita's own brush engines. Every group of strokes has a name, is stored in the drawing, and can be changed later.
+You draw with strokes: lists of points with pressure, painted by Krita's own brush engines, or by the oil engine that the plugin adds. Every group of strokes has a name, is stored in the drawing, and can be changed later.
 
 This page says what exists. The other pages say more about one part each.
 
 | Page | Question it answers |
 |---|---|
-| [brushes/index.md](brushes/index.md) | Which kinds of brush are there? The 20 families and the names of all brushes |
+| [brushes/index.md](brushes/index.md) | Which kinds of brush are there? The families and the names of all brushes |
 | `brushes/<family>.md` | Which one in that family? One line for each brush, one picture that compares them |
 | `brushes/<family>/<brush>.md` | Is this the right one? The full card. |
 | [make-a-brush.md](make-a-brush.md) | None of them fits. How do I make one? |
@@ -54,6 +54,24 @@ The description of each tool has all its arguments and an example.
 - One call is one step for `undo`, however many strokes it has.
 
 **To be written from experience:** a worked example of look, draw, look again and correct, with the pictures of each step.
+
+## Oil paint
+
+`o) Oil`, and every brush made from it, paints with paint that has thickness and stays wet. Its engine is part of the plugin, not of Krita.
+
+**What it does**
+
+- The paint is stored with its thickness for each layer. A later call, or a person painting in Krita, continues on the same wet paint. Many calls give the same pixels as one call with the same strokes.
+- `undo`, Ctrl+Z, saving and opening bring back the paint together with the pixels.
+- The brush drags wet paint along in streaks. Two colours lie side by side instead of turning into their average.
+- Raised paint is shown with soft shading. No white light is added, so a dark painting stays dark. `krita` has `paintLight`, which changes how strong the relief looks, and can add a lamp with a direction and a colour. It applies to the whole drawing and paints nothing again.
+
+**What it does not do**
+
+- There are no real swirls: paint does not flow by itself. Folds and lumps are placed by rule, not by a simulation of the liquid.
+- Paint never dries by itself. Another layer lies on top without mixing. Paint from other brushes, images and changes made with other tools count as dry and flat.
+- `opacity` below 1 is refused. One call cannot use oil together with another wet engine.
+- Only the first frame of an animation remembers its wet paint. In other frames each call starts on dry paint.
 
 ## Working with others
 
