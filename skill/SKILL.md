@@ -16,6 +16,7 @@ This page says what exists. The other pages say more about one part each.
 | [brushes/index.md](brushes/index.md) | Which kinds of brush are there? The 20 families and the names of all brushes |
 | `brushes/<family>.md` | Which one in that family? One line for each brush, one picture that compares them |
 | `brushes/<family>/<brush>.md` | Is this the right one? The full card. |
+| [brushes/water/w-watercolour.md](brushes/water/w-watercolour.md) | How does wet paint work? Waiting, drying, tilting, and what it cannot do |
 | [make-a-brush.md](make-a-brush.md) | None of them fits. How do I make one? |
 | [brush-settings.md](brush-settings.md) | Which setting changes what? |
 | [animate.md](animate.md) | How do I make it move? |
@@ -54,6 +55,10 @@ The description of each tool has all its arguments and an example.
 - One call is one step for `undo`, however many strokes it has.
 
 **To be written from experience:** a worked example of look, draw, look again and correct, with the pictures of each step.
+
+## Wet paint
+
+With the brush `w) Watercolour`, the paint of a section stays wet from one call to the next. `{"wait": 100}` and `{"dry": true}` among the strokes let time pass, and `undo`, Ctrl+Z, `replace` and reopening bring back the wetness as well as the pixels. The [card](brushes/water/w-watercolour.md) has the arguments and the limits, and the [paints](brushes/water/paints.md) have names. A long call can answer `"status": "painting"`; the same call again waits for it.
 
 ## Working with others
 

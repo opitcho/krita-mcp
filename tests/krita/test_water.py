@@ -64,6 +64,7 @@ def test_calls_undo_replace_and_drying():
         await a("draw", layer="wash", brush=W, strokes=[BLUE])
         assert look(a, "fresh") != look(a, "wash")
         assert "wet and pigment work only" in await a.refused("draw", layer="x", brush={"name": "c) Pencil-2", "wet": 1}, strokes=[BLUE])
+        assert "both oil and watercolour" in await a.refused("draw", layer="wash", brush={"name": "o) Oil", "size": 30}, strokes=[{"points": [[10, 10], [90, 90]]}])
         assert "Did you mean 'ultramarine'" in await a.refused("draw", layer="x", brush=W, strokes=[{**BLUE, "color": "ultramarin"}])
     with_agent(test, 800, 500)
 

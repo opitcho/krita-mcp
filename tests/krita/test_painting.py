@@ -406,6 +406,7 @@ class TestPainting:
         shell("start")
         brush_is_there = f"result = {first.brush!r} in Krita.instance().resources('preset')"
         assert not in_krita(brush_is_there)
+        assert in_krita("result = [n in Krita.instance().resources('preset') for n in ('w) Watercolour', 'o) Oil')]") == [True, True]     # ours come back
 
         async def second(agent):
             started_with, agent.doc = agent.doc, "travels.kra"

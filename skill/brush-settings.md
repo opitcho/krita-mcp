@@ -22,6 +22,10 @@
 | `bristles` | how dense the hairs are | `HairyBristle/density` | bristle |
 | `paint_load` | how much paint the hairs hold | `HairyInk/inkAmount` | bristle |
 | `soak` | the hairs pick up colour that is there | `HairyInk/soak` | bristle |
+| `water` | how much water is in the brush, 0 to 5. In a stroke it is called `wet` | `Water/water` | watercolour |
+| `pigment` | how much paint is in the water, 0 to 4 | `Water/pigment` | watercolour |
+| `dryness` | how much of the paper's hollows a stroke skips, 0 to 1 | `Water/dryness` | watercolour |
+| `paint` | the name of a [paint](brushes/water/paints.md), instead of the colour of the stroke | `Water/paint` | watercolour |
 
 **To be checked:** the final list of plain names is fixed when `make_brush` is built. A small picture for each setting is still missing.
 
@@ -71,6 +75,7 @@ The engine comes from the `base` brush and cannot be changed by a setting. The c
 | curve | `curvebrush` | 1 | draws curves between points of the stroke |
 | particle | `particlebrush` | 1 | lines pulled by particles that follow the pen |
 | tangent normal | `tangentnormal` | 1 | turns tilt into the colours of a normal map |
+| watercolour | `watercolour` | added by krita-mcp | water and pigment that run and dry; see [its card](brushes/water/w-watercolour.md) |
 
 A setting that an engine does not have changes nothing, and `make_brush` says so.
 

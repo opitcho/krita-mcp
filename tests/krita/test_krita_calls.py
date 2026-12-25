@@ -185,5 +185,6 @@ for kind, methods in ALLOWED.items():
         continue
     one = getattr(krita, CLASSES.get(kind) or by_lower[kind])
     result += [kind + '.' + m for m in methods if not callable(getattr(one, m, None))]
+result.remove('doc.paintLight')      # ours, not one of Krita's
 """)
     assert missing == []
