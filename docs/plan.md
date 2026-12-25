@@ -6,7 +6,7 @@ A tool is an action an agent can call, such as `draw` or `view`. A brush is not 
 
 ## The three parts
 
-**The server** (Python, MIT) is what your agent program starts. It works with any program that supports MCP, and uses only what MCP defines, nothing special for one program. It exposes the 11 tools below, checks arguments, prepares pictures (grid lines, brush images), and passes the work to Krita. It opens Krita if it is closed. It only reads and writes files in `/Users/oscar/programming/drawing`.
+**The server** (Python, MIT) is what your agent program starts. It works with any program that supports MCP, and uses only what MCP defines, nothing special for one program. It exposes the 11 tools below, checks arguments, prepares pictures (grid lines, brush images), and passes the work to Krita. It opens Krita if it is closed. It only reads and writes files in `../drawing`.
 
 **The core** (GPL) is the plugin inside Krita, and the only part that changes a drawing. It has two pieces:
 - A Python plugin receives requests, stores the strokes, and calls Krita's Python API. It listens on a socket file that only your macOS user can open, so there is no open port. It keeps requests in its own list and handles one at a time, in order of arrival, so agents need no locks between them. It never makes Krita wait: you can keep drawing while an agent's call is being painted.

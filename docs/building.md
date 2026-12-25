@@ -1,6 +1,6 @@
 # Building the C++ core
 
-We compile only our own small library, against the headers of the matching Krita source, and link it to the libraries inside the installed Krita app. **This is the intended workflow. It has not been tried yet.**
+We compile only our own small library, against the headers of the matching Krita source, and link it to the libraries inside the installed Krita app. Krita itself is not built. `install.sh` does all of this: `tools/get_sources.sh` gets the sources, `plugin/lib/make_headers.py` writes the headers that Krita's own build would generate, and `plugin/lib/CMakeLists.txt` compiles.
 
 ## Target
 - Krita 5.3.5 for macOS (Qt 5.15.7, KDE Frameworks 5.101, library version 20).

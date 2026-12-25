@@ -32,7 +32,7 @@ The same eight styles, made by people. Real works have accidents, corrections an
 | R7 | David Revoy, a Pepper&Carrot picture | digital painting | A7 |
 | R8 | Winsor McCay, Gertie the Dinosaur, 1914, about two seconds | drawn animation | A8 |
 
-R1, R3 to R6 and R8 are public domain. R7 is CC BY, so we credit the artist. Picasso is still under copyright in Europe, so R2 stays on this Mac. The pictures are saved by hand in `/Users/oscar/programming/drawing/references/real/`.
+R1, R3 to R6 and R8 are public domain. R7 is CC BY, so we credit the artist. Picasso is still under copyright in Europe, so R2 stays on this Mac. The pictures are saved by hand in `references/real/`.
 
 **What the two sets show together:**
 
@@ -57,14 +57,14 @@ R1, R3 to R6 and R8 are public domain. R7 is CC BY, so we credit the artist. Pic
 
 | Question | Who | How |
 |---|---|---|
-| Does it look made by hand? | Oscar | 1 to 5, side by side with the original |
-| Does it capture the original or the task? | Oscar | 1 to 5 |
+| Does it look made by hand? | The owner | 1 to 5, side by side with the original |
+| Does it capture the original or the task? | The owner | 1 to 5 |
 | Are things in the right place? | measured | distance between ten matching points, as a share of the picture width |
 | Are light and dark right? | measured | both pictures blurred, then compared |
 | What is wrong with it? | a fresh agent | names the three biggest differences, without knowing how it was made |
 | How hard was it? | from the log | number of calls, time, and where the agent got stuck |
 
-The measured numbers help to find problems. Oscar's two scores decide.
+The measured numbers help to find problems. The owner's two scores decide.
 
 ## How we avoid tuning to the test
 

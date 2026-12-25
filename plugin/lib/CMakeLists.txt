@@ -9,7 +9,7 @@ set(SOURCES_DIR "" CACHE PATH "folder with krita, ki18n, kconfig, boost, eigen, 
 set(KRITA_APP "/Applications/krita.app" CACHE PATH "the installed Krita")
 set(FW ${KRITA_APP}/Contents/Frameworks)
 set(GEN ${CMAKE_CURRENT_BINARY_DIR}/generated)
-execute_process(COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/make_headers.py ${SOURCES_DIR}/krita ${GEN} COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND /usr/bin/python3 ${CMAKE_CURRENT_SOURCE_DIR}/make_headers.py ${SOURCES_DIR}/krita ${GEN} COMMAND_ERROR_IS_FATAL ANY)
 
 file(GLOB_RECURSE KRITA_HEADERS ${SOURCES_DIR}/krita/libs/*.h)
 set(DIRS)

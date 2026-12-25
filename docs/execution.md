@@ -8,8 +8,8 @@ None at the moment.
 
 ## Decided
 
-- **Q1, 24 December 2026.** Agents work in their own, separate Krita while we build. Once step 5 has passed, they work in Oscar's Krita window, so that he and the agents can draw together.
-- **Q2, 24 December 2026.** Agents may save files they created without asking. They save Oscar's own files only when he asks. The previous version is always kept.
+- **Q1, 24 December 2026.** Agents work in their own, separate Krita while we build. Once step 5 has passed, they work in the owner's Krita window, so that he and the agents can draw together.
+- **Q2, 24 December 2026.** Agents may save files they created without asking. They save the owner's own files only when he asks. The previous version is always kept.
 - **Q3, 24 December 2026.** After step 5, the new server simply replaces the old one, in one restart of Krita.
 - **Q5, 24 December 2026.** The code is on GitHub, in the private repository `krita-mcp`. Commits are pushed there.
 - **Q4, 24 December 2026.** Agents reproduce two sets of eight pictures in the same styles: a synthetic set that an image generator makes from detailed prompts, and a real set by known artists. They are scored apart, because a model may know the real works from memory. `evaluation.md` has the sets, tasks, scores, and rules against tuning to the test; `evaluation-prompts.md` has the prompts.
@@ -131,7 +131,7 @@ A piece is done when its tests pass, a second agent has tried to break it, and i
 - 3.5 Fresh agents reproduce the synthetic set (A1 to A7) and the real set (R1 to R7), and do tasks B1 and B2.
 - 3.6 A1, A4 and A5 twice: once with the installed brushes only, once with brushes the agent makes itself.
 - 3.7 At most three rounds of fixes. Each fix must help more than one picture, and everything is run again.
-- **Gate 2:** Oscar scores the results. Five of seven in each set get 3 or more for "made by hand".
+- **Gate 2:** the owner scores the results. Five of seven in each set get 3 or more for "made by hand".
 
 **Step 4. Brush cards** (needs gate 2)
 - 4.1 Cards for the 146 active brushes: an agent paints a small example with each brush, a script paints the settings sheet and the mixing sheet, another agent writes the text and checks that the example shows the brush well
@@ -228,7 +228,7 @@ If gate 1 fails, almost all of this is still useful, because every fallback need
 
 Several test Kritas at once depend on 0.1. If only one can run, the painting steps go one after another, and everything else stays parallel.
 
-## What is needed from Oscar
+## What is needed from the owner
 
 - To start: the word "start". It covers step 0 and step 1, including installing CMake and Ninja and downloading the Krita source.
 - At 1.4: a minute of drawing while an agent paints.
