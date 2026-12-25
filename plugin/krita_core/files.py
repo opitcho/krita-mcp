@@ -5,7 +5,7 @@ from contextlib import contextmanager
 
 from krita import InfoObject, Krita
 
-from . import nodes, paths, store
+from . import loader, nodes, paths, store
 from .errors import ToolError
 
 KRA = ".kra"
@@ -137,6 +137,9 @@ def save(session, doc, path=None, close=False):
     settings = InfoObject()
     settings.setProperties({"alpha": True, "compression": 6, "forceSRGB": True, "indexed": False, "interlaced": False}
                            if full.lower().endswith(".png") else {})
+
+    if full.lower().endswith(KRA) and loader.library:       # the wet paint behind the pixels goes into the file too
+        yield from loader.when_free("core_store_paint", nodes.layer_id(doc.rootNode()))
 
     def write():
         with no_dialogs(doc):

@@ -28,6 +28,18 @@ def send(note=""):
         return f"Not sent: {err}"
 
 
+def dry_layer():
+    """The watercolour on the active layer is dry from now on. Returns a line for the user."""
+    try:
+        doc = Krita.instance().activeDocument()
+        if doc is None or doc.activeNode() is None or doc.activeNode().type() != "paintlayer":
+            return "Choose a paint layer first."
+        answer = loader.call("core_water_dry", nodes.layer_id(doc.rootNode()), nodes.layer_id(doc.activeNode()))
+        return "Try again in a moment." if answer.get("busy") else "Dry." if answer["was_wet"] else "It was dry already."
+    except Exception as err:            # nothing may escape into Krita
+        return f"Not dried: {err}"
+
+
 def send_from_shortcut():
     """The shortcut sends the note that is typed in the panel, if there is one."""
     if panels:
@@ -55,6 +67,9 @@ class AgentPanel(DockWidget):
         self.turn_on = QPushButton("Turn painting on")
         self.turn_on.setToolTip("Painting for agents is off, because Krita crashed the last time it was used")
         self.turn_on.clicked.connect(lambda *_: loader.turn_on())
+        dry = QPushButton("Dry the paint")
+        dry.setToolTip("Watercolour on the active layer stays wet between strokes. This dries it")
+        dry.clicked.connect(lambda *_: self.answer.setText(dry_layer()))
         row = QHBoxLayout()
         row.addWidget(button)
         row.addWidget(self.pause)
@@ -64,6 +79,7 @@ class AgentPanel(DockWidget):
             column.addWidget(part)
         column.addLayout(row)
         column.addWidget(self.answer)
+        column.addWidget(dry)
         column.addWidget(self.turn_on)
         column.addStretch()
         self.setWidget(inside)

@@ -526,6 +526,16 @@ CORE_API char *core_snapshot(const char *docId, const char *layerId, int frame, 
     });
 }
 
+// Puts all paint into the document, so that saving the file saves it.
+CORE_API char *core_store_paint(const char *docId)
+{
+    return guarded([&]() -> QJsonObject {
+        try { wet::storeInDocument(imageOf(docId)); }
+        catch (const std::exception &e) { if (!qstrcmp(e.what(), "busy")) return {{"done", false}, {"busy", true}}; throw; }
+        return {{"done", true}, {"megabytes", double(wet::bytes()) / 1048576}};
+    });
+}
+
 CORE_API char *core_info()
 {
     return guarded([]() -> QJsonObject {

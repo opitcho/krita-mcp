@@ -63,10 +63,17 @@ def read(data):
     return section
 
 
+def is_mark(stroke):
+    """Not a stroke, but something between strokes of watercolour: {"wait": 100}, {"dry": True} or {"tilt": [0, 8]}."""
+    return not any(k in stroke for k in ("points", "path", "image"))
+
+
 def check(stroke):
     """Raise ValueError unless this is a stroke as it is stored."""
     need, number = formats.need, formats.number
     formats.check_stroke(stroke)
+    if is_mark(stroke):
+        return
     if "points" in stroke:
         need(stroke["points"] and all(2 <= len(p) <= 6 and all(map(number, p)) for p in stroke["points"]),
              "a point is 2 to 6 numbers")
@@ -166,6 +173,8 @@ def _lean(matrix, tx, ty):
 
 def moved(stroke, matrix):
     """The stroke moved, turned, scaled or mirrored. The brush size and the soft edge scale with it."""
+    if is_mark(stroke):
+        return dict(stroke)
     new = _enlarge(dict(stroke), g.size_of(matrix))
     if stroke.get("inside"):                            # the mask it was painted through moves along
         new["inside_matrix"] = g.multiply(matrix, stroke.get("inside_matrix") or g.IDENTITY)
@@ -209,6 +218,8 @@ def warped(stroke, place, factor=1):
 
 def fitted(stroke, box, corners):
     """The stroke in perspective: the box lands on four corners."""
+    if is_mark(stroke):
+        return dict(stroke)
     place = g.quad(box, corners)
     x, y, w, h = bounds(stroke)
     cx, cy = x + w / 2, y + h / 2                       # how much it grows at its own centre

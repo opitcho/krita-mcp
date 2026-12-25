@@ -65,6 +65,19 @@ def keep(doc, name):
             store.write(doc, st.brush_key(name), f.read())
 
 
+_engines = {}
+
+
+def is_water(name):
+    """Is it a brush of our watercolour engine?"""
+    from krita import Preset
+    if name not in _engines:
+        found = every().get(name)
+        engine = re.search(r'paintopid="(\w+)"', Preset(found).toXML()) if found else None
+        _engines[name] = engine[1] if engine else ""
+    return _engines[name] == "watercolour"
+
+
 def repaints_in_parts(name):
     """Not when the brush picks up colour from around it, when its marks land far from the line, or when we are not sure."""
     from krita import Preset

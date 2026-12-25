@@ -73,6 +73,8 @@ class Place:
         """One stroke, as first drawn, moved to this place."""
         if not self.bends():
             return st.moved(stroke, self.stiff(self.pivot) if self.bend else self._own(1))
+        if st.is_mark(stroke):
+            return dict(stroke)
         x, y, w, h = st.bounds(stroke)
         middle = self.stiff((x + w / 2, y + h / 2))
         if "image" in stroke:

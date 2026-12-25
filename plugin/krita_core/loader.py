@@ -33,7 +33,8 @@ from .errors import ToolError
 
 BUILT_FOR = "5.3.5"
 FUNCTIONS = ("core_paint", "core_place", "core_cancel", "core_snapshot", "core_frame",
-             "core_brush", "core_presets", "core_brush_file")
+             "core_brush", "core_presets", "core_brush_file", "core_water_engine", "core_water_dry", "core_store_paint")
+WATER_BRUSH = "w) Watercolour"
 library = None
 reason = None           # why there is no library
 crashed = False         # the user can turn it on again
@@ -62,6 +63,10 @@ def load(krita_version, guard):
             f.write(str(os.getpid()))
         try:
             connect(ctypes.CDLL(path))
+            try:
+                call("core_water_engine")       # our brush engine, and its brush if Krita does not have it yet
+            except ToolError as err:
+                print("krita-mcp: no watercolour:", err)
         except (OSError, AttributeError) as err:
             os.unlink(guard)
             refuse(f"The painting library cannot be loaded: {err}")
@@ -91,6 +96,16 @@ def connect(loaded):
 def refuse(why):
     global library, reason
     library, reason = None, why
+
+
+def load_if_used_before():
+    """When Krita starts: our watercolour brush only works by hand while the library is loaded."""
+    from krita import Krita
+    try:
+        if WATER_BRUSH in Krita.instance().resources("preset"):
+            ready()
+    except Exception as err:                    # Krita must start in any case
+        print("krita-mcp:", err)
 
 
 def guard_file():

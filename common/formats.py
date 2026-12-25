@@ -44,12 +44,22 @@ def check_job(j):
             need(COLOR.match(i["color"]) and i["soften"] >= 0 and all(len(c) > 2 for c in i["contours"]), "a contour has 3 or more points")
         elif i["kind"] == "image":
             need(len(i["matrix"]) == 6 and all(map(number, i["matrix"])), "matrix is six numbers")
-        else:
+        elif i["kind"] == "wait":
+            need(isinstance(i["steps"], int) and i["steps"] > 0, "steps")
+        elif i["kind"] == "tilt":
+            need(number(i["x"]) and number(i["y"]), "x and y in degrees")
+        elif i["kind"] != "dry":
             raise ValueError(f"unknown kind {i['kind']}")
 
 
 def check_stroke(s):
     need({"n", "order", "frame", "painter", "opacity"} <= set(s), "n, order, frame, painter, opacity")
+    if not any(k in s for k in ("points", "path", "image")):        # something that happens between strokes of watercolour
+        need(sum(k in s for k in ("wait", "dry", "tilt")) == 1, "exactly one of points, path, image, wait, dry, tilt")
+        need("wait" not in s or (isinstance(s["wait"], int) and 0 < s["wait"] <= 5000), "wait is 1 to 5000 steps")
+        need("dry" not in s or s["dry"] is True, "dry is true")
+        need("tilt" not in s or (len(s["tilt"]) == 2 and all(map(number, s["tilt"]))), "tilt is [x, y] in degrees")
+        return
     need(sum(k in s for k in ("points", "path", "image")) == 1, "exactly one of points, path, image")
     if "image" not in s and "fill" not in s:
         need({"brush", "size", "color", "seed", "erase", "curve"} <= set(s), "brush, size, color, seed, erase, curve")
