@@ -37,8 +37,8 @@ def check_draw(args, width, height):
 
 def test_the_index_lists_every_brush():
     counts = [int(n) for n in re.findall(r"^\| \[.+?\| [a-z] \| (\d+) \|", INDEX, re.M)]
-    assert len(counts) == 20 and sum(counts) == 146
-    assert len(NAMES) == len(set(NAMES)) == 144 and INDEX.count("listed twice") == 2
+    assert len(counts) == 22 and sum(counts) == 148
+    assert len(NAMES) == len(set(NAMES)) == 146 and INDEX.count("listed twice") == 2
 
 
 @pytest.mark.parametrize("size", [3, 15, 100])
@@ -82,9 +82,13 @@ def test_brushes_that_need_paint_get_it():
     assert "fill" not in draws(PENCIL)["pressure"]["strokes"][0]
 
 
+def test_oil_is_not_painted_see_through():
+    assert "opacity" not in draws("o) Oil") and "opacity" in draws(PENCIL)
+
+
 def test_docs_have_different_names():
     docs = [c["args"]["doc"] for n in NAMES for c in cards.calls(n) if c["tool"] == "open"]
-    assert len(docs) == len(set(docs)) == 288
+    assert len(docs) == len(set(docs)) == 292
 
 
 def test_a_brush_that_is_too_large_is_refused():

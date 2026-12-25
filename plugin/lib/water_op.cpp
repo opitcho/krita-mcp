@@ -7,7 +7,6 @@
 #include "water_job.h"
 
 #include <QBuffer>
-#include <QDir>
 #include <QElapsedTimer>
 #include <QLabel>
 #include <QVBoxLayout>
@@ -15,7 +14,6 @@
 
 #include <KisGlobalResourcesInterface.h>
 #include <KisOptimizedBrushOutline.h>
-#include <KisResourceLocator.h>
 #include <KisResourceModel.h>
 #include <KisRunnableStrokeJobData.h>
 #include <KoColor.h>
@@ -226,22 +224,6 @@ QImage icon()
     const auto px = s.pixels({0, 0, 200, 200}); QImage out(200, 200, QImage::Format_ARGB32); out.fill(Qt::white); QPainter p(&out); p.drawImage(0, 0, QImage(px.data(), 200, 200, 800, QImage::Format_RGBA8888)); return out;
 }
 } // namespace
-
-// When Krita makes its list of brushes anew, for example after an update, it does not know our engine yet and leaves out
-// the brushes that use it. Their files are still there, so they are added again.
-void addLostBrushes()
-{
-    KisResourceModel model(ResourceType::PaintOpPresets);
-    QDir folder(KisResourceLocator::instance()->resourceLocationBase() + "/" + ResourceType::PaintOpPresets);
-    for (const QString &name : folder.entryList({"*.kpp"}, QDir::Files)) {
-        if (!model.resourcesForFilename(name).isEmpty()) continue;
-        QFile file(folder.filePath(name)); if (!file.open(QIODevice::ReadOnly)) continue;
-        QByteArray data = file.readAll(); file.close(); QBuffer look(&data); look.open(QIODevice::ReadOnly);
-        KisPaintOpPresetSP p(new KisPaintOpPreset(name)); if (!p->loadFromDevice(&look, KisGlobalResourcesInterface::instance()) || !wet::engineNamed(p->paintOp().id())) continue;
-        const QString aside = folder.filePath(name + ".old"); QFile::remove(aside); if (!QFile::rename(folder.filePath(name), aside)) continue;       // Krita does not import over a file it does not know
-        QBuffer in(&data); in.open(QIODevice::ReadOnly); if (model.importResource(name, &in, true)) QFile::remove(aside); else QFile::rename(aside, folder.filePath(name));
-    }
-}
 
 void addWaterEngine() { wet::add(&engine); auto *all = KisPaintOpRegistry::instance(); if (!all->contains(WATER)) all->add(WATER, new WaterFactory()); }
 

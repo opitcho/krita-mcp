@@ -22,6 +22,11 @@ LABELS = {
 }
 
 
+def labels(sheet, name):
+    return [t for t in LABELS[sheet] if ("without new paint" not in t[2] or name.startswith(brush_cards.NO_NEW_PAINT))
+            and not (t[2].startswith("opacity") and name.startswith(brush_cards.NO_OPACITY))]
+
+
 def slug(name):
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
@@ -80,8 +85,7 @@ async def main(family, brushes):
                 sheet = doc[:-4].rsplit("-", 1)[1]
                 await server.call("save", doc=doc)
                 await server.call("save", doc=doc, path=doc[:-4] + ".png")
-                texts = [t for t in LABELS[sheet] if "without new paint" not in t[2] or name.startswith(brush_cards.NO_NEW_PAINT)]
-                label(drawings / (doc[:-4] + ".png"), ROOT / "skill/brushes" / family / f"{slug(name)}-{sheet}.webp", texts, float(size) / 15)
+                label(drawings / (doc[:-4] + ".png"), ROOT / "skill/brushes" / family / f"{slug(name)}-{sheet}.webp", labels(sheet, name), float(size) / 15)
             print("painted", name)
 
 

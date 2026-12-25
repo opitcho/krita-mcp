@@ -84,9 +84,11 @@ It gives `name`, `version`, `changed` (`{"size": [10, 60]}`: before and after) a
 
 `core_presets({"search": "wet"})` gives `{"brushes": [{"name", "engine"}]}`. `core_presets({"name": "..."})` gives `{"brush": {"name", "engine", "settings"}}`.
 
+`core_engines()` adds the plugin's own engines and brushes to Krita. `core_look(document, {"relief", "shine", "from", "color"})` changes how wet paint is shown, as one undo step. `core_store_paint(document)` writes the wet paint into the file; call it before saving. These last two can answer `{"busy": true}`.
+
 ## 3. Stored strokes
 
-Kept inside the `.kra` as document annotations. `krita-mcp/index` holds `{"version": 1, "next_order": 43, "sections": {"left/edge": {"layer": "{8f2c...}", "next_n": 2, "pixels": "<checksum>"}}}`. `krita-mcp/section/<layer id>` holds one section, compressed with zlib. `krita-mcp/brush/<name>@<version>` holds one brush version.
+Kept inside the `.kra` as document annotations. `krita-mcp/index` holds `{"version": 1, "next_order": 43, "sections": {"left/edge": {"layer": "{8f2c...}", "next_n": 2, "pixels": "<checksum>"}}}`. `krita-mcp/section/<layer id>` holds one section, compressed with zlib. `krita-mcp/brush/<name>@<version>` holds one brush version. `krita-mcp/paint/<layer id>` holds the wet paint of a layer and `krita-mcp/look` how it is shown, see [oil-paint.md](oil-paint.md).
 
 A section is `{"strokes": [...]}`. Every stroke has:
 

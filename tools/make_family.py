@@ -14,7 +14,7 @@ import argparse, asyncio, importlib, json, os, pathlib, subprocess
 from PIL import Image, ImageDraw, ImageFont
 
 import brush_cards
-from paint_cards import LABELS, ROOT, Server, label, slug
+from paint_cards import ROOT, Server, label, labels, slug
 
 BRUSHES = ROOT / "skill/brushes"
 
@@ -71,8 +71,7 @@ async def sheets(server, drawings, key, name, size):
     for doc, (w, h, parts) in calls.items():
         sheet = doc[:-4].rsplit("-", 1)[1]
         png = await paint(server, drawings, doc, w, h, parts)
-        texts = [t for t in LABELS[sheet] if "without new paint" not in t[2] or name.startswith(brush_cards.NO_NEW_PAINT)]
-        label(png, BRUSHES / key / f"{slug(name)}-{sheet}.webp", texts, size / 15)
+        label(png, BRUSHES / key / f"{slug(name)}-{sheet}.webp", labels(sheet, name), size / 15)
 
 
 def compare(family, key):

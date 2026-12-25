@@ -22,6 +22,7 @@ THICK = "m) RGBA 02 Thickpaint"
 WIDTH, HEIGHT, SIZE = 1200, 700, 15         # the layout below is made for a brush of 15 pixels
 BIG = SIZE * 8 / 3
 NEEDS_PAINT = ("a)", "k)", "l)", "x)", "v) Clone", "v) Distort", "j) WaterC Water")   # shows nothing on empty paper
+NO_OPACITY = ("o)",)                        # its strokes are paint, never see-through
 NO_NEW_PAINT = ("k)", "x)", "v) Distort", "j) WaterC Water")
 
 
@@ -53,6 +54,8 @@ def settings_sheet(name):
         "tilt": ((40, 400, 320, 260), [wave(60, y, 280, tilt=t) for y, t in ((440, 0), (530, 30), (620, 60))]),
         "patch": ((440, 400, 320, 260), [zigzag(480, 440, 240, 180, SIZE / 2)]),
     }
+    if name.startswith(NO_OPACITY):
+        del parts["opacity"]
     under = name.startswith(NEEDS_PAINT)
     return [(layer, name, SIZE, DARK, (bands(*area) if under else []) + strokes) for layer, (area, strokes) in parts.items()]
 
