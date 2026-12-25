@@ -18,7 +18,7 @@ make_brush(name="soft graphite", base="c) Pencil-3 Large 4B", texture="images/gr
 | `texture` | The paper or grain that shows through the stroke |
 | `settings` | Everything else. See [brush-settings.md](brush-settings.md) |
 
-**Pictures.** The server turns them to greyscale. In a texture, dark means paint. It blends the opposite edges of a texture so that it repeats without a seam. A picture can be generated, or cropped from a scan or photo.
+**Pictures.** The server turns them to greyscale. In a texture, dark means paint. It blends the opposite edges of a texture so that it repeats without a seam. A picture can be generated, or cropped from a scan or photo. [generated-pictures.md](generated-pictures.md#a-brush) has the words to ask a generator for a tip.
 
 **Several tips.** With one tip, the same mark repeats along the stroke. With a list, Krita chooses the next one by `tip_order`: `random`, `in turn`, by `pressure` or by `direction`.
 

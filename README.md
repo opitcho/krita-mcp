@@ -18,6 +18,7 @@ It works with every agent program that speaks [MCP](https://modelcontextprotocol
 | **Correct** | Every stroke is stored in the `.kra` file. An agent can replace stroke 12 and leave all the others exactly as they are |
 | **Look** | Pictures of the drawing or a part of it, with a grid, beside a reference, or with exact colours |
 | **Use pictures** | Place, crop, cut out, put in perspective, recolour, and paint over them |
+| **Mix with generated art** | An agent that can make images can turn them into things in the scene, brush tips, paper, guides or animation, and draw over them: [how](skill/generated-pictures.md) |
 | **Use brushes** | All the brushes that come with Krita, each with a card that shows what it does |
 | **Make brushes** | From any brush, with own tips, textures and settings. They appear in Krita, so you can use them too |
 | **Animate** | Frame by frame, or by moving parts of a drawing; export to GIF and MP4 |

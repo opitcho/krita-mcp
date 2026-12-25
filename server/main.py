@@ -44,6 +44,7 @@ ABOUT = """Draw, paint, make brushes and animate in Krita with real brush stroke
 Start with `open`. Paint with `draw`, always on a named section such as "left/edge". Look with `view`, and correct single strokes.
 All positions are document pixels. File names start from the drawing folder; pictures belong in images/.
 If a tool answers {"status": "painting"}, call it again with exactly the same arguments: it goes on waiting, and nothing is done twice.
+If you can also generate pictures, they can become things in the scene, brushes, textures, references or animation: see skill://krita-drawing/generated-pictures.md.
 The resource skill://krita-drawing/SKILL.md says more, and leads to pages about brushes, animation and Krita's own functions."""
 log = logging.getLogger("krita-mcp")
 

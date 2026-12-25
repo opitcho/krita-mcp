@@ -16,6 +16,7 @@ This page says what exists. The other pages say more about one part each.
 | [brushes/index.md](brushes/index.md) | Which kinds of brush are there? The families and the names of all brushes |
 | `brushes/<family>.md` | Which one in that family? One line for each brush, one picture that compares them |
 | `brushes/<family>/<brush>.md` | Is this the right one? The full card. |
+| [generated-pictures.md](generated-pictures.md) | I can also make pictures. How do they become things in the scene, brushes, textures or guides? |
 | [make-a-brush.md](make-a-brush.md) | None of them fits. How do I make one? |
 | [brush-settings.md](brush-settings.md) | Which setting changes what? |
 | [animate.md](animate.md) | How do I make it move? |
@@ -84,7 +85,7 @@ The description of each tool has all its arguments and an example.
 
 ## Files
 
-Pictures are saved in `images/`, in the drawing folder, and tools take the file name, such as `"images/leaf.png"`. PNG, JPEG and WebP are accepted. Files outside the drawing folder are refused.
+Pictures are saved in `images/`, in the drawing folder, and tools take the file name, such as `"images/leaf.png"`. PNG, JPEG and WebP are accepted. Files outside the drawing folder are refused. [generated-pictures.md](generated-pictures.md) shows what a picture can become.
 
 ## Drawing well
 
