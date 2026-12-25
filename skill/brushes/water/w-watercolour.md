@@ -34,8 +34,9 @@ draw(doc, layer="lake", brush={"name": "w) Watercolour", "size": 60}, strokes=[
 - A wash at pigment 1 has the colour that was asked for, within a few steps of 255 on average. The grain and the edges differ from it.
 - The same strokes give the same pixels, in one call or in many.
 - `view` always shows the paint as it looks when dry, so `wait` and `dry` alone do not change the picture. They change what the next stroke meets.
+- The deeper the water, the further paint spreads. Broad strokes on freshly wetted paper lose their shape and join. A thin stroke almost dissolves there; after a `wait` it keeps more of its shape. On dry paper the edge is crisp.
 - New layers get the blend mode multiply, so the layers below shine through. There is no white paint; white is paper that was left open.
-- A big wash of 2400 x 1600 pixels takes about 7 seconds. A painting of 1400 x 1000 with 280 strokes took 18 seconds in five calls.
+- A big wash of 2400 x 1600 pixels takes about 7 seconds. A painting of 1400 x 1000 with 280 strokes took 20 seconds in five calls.
 
 **What it does not do**
 
