@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // core_paint starts painting on a hidden copy of a layer. core_place puts the result in the drawing.
 #include "core.h"
+#include "wet_store.h"
 
 #include <QElapsedTimer>
 #include <QImage>
@@ -11,6 +12,7 @@
 #include <QRandomGenerator>
 #include <QSharedPointer>
 #include <cstring>
+#include <future>
 #include <random>
 #include <type_traits>
 
@@ -61,6 +63,12 @@ struct Job {
     QRect only;                // empty: the whole layer. Otherwise only this area changes
     QVector<QSharedPointer<Prepared>> prepared;     // one for each item, null for fills and pictures
     int next = 0;              // the first item that was not handed to Krita yet
+    // For engines whose paint is more than pixels (wet_store.h). Strokes change the paint; the pixels are made
+    // once, before something else paints and at the end.
+    const wet::Engine *engine = nullptr;
+    wet::LiveSP live;
+    bool behind = false, foreign = false;      // the pixels are older than the paint; or something else painted
+    std::shared_ptr<std::future<wet::Picture>> looking;
 };
 
 QMap<int, Job> jobs;
@@ -72,7 +80,8 @@ QList<Job> stopped;
 void sweep()
 {
     for (int i = stopped.size() - 1; i >= 0; --i)
-        if (stopped[i].hidden->isIdle()) stopped.removeAt(i);
+        if (stopped[i].hidden->isIdle() && !stopped[i].looking) { wet::detach(stopped[i].copy->paintDevice().data()); stopped.removeAt(i); }
+        else if (stopped[i].looking && stopped[i].looking->wait_for(std::chrono::seconds(0)) == std::future_status::ready) stopped[i].looking.reset();
 }
 void stop(int id) { if (jobs.contains(id)) stopped << jobs.take(id); }
 
@@ -117,6 +126,12 @@ KisPaintOpPresetSP presetNamed(const QString &name)
     return cache.value(name)->clone().dynamicCast<KisPaintOpPreset>();
 }
 
+// The engine of a brush, if it keeps more than pixels.
+const wet::Engine *engineOf(const QJsonObject &item)
+{
+    return item["kind"].toString() == "stroke" ? wet::engineNamed(presetNamed(item["preset"].toString())->paintOp().id()) : nullptr;
+}
+
 // Dark means paint.
 KisSelectionSP readMask(const QString &path, KisImageSP image)
 {
@@ -147,6 +162,7 @@ QSharedPointer<Prepared> prepareStroke(Job &job, const QJsonObject &s)
     KisPaintOpPresetSP preset = presetNamed(s["preset"].toString());
     preset->settings()->setPaintOpSize(s["size"].toDouble());
     // Like Krita's slider, this goes into the brush as well: some brushes only look there.
+    need(!wet::engineNamed(preset->paintOp().id()) || s["opacity"].toDouble(1) >= 1, "this paint has no opacity, because it has a thickness. Use a brush with less load or more length for thinner paint, or lower the opacity of the layer");
     const double opacity = s["opacity"].toDouble(1) * preset->settings()->paintOpOpacity();
     preset->settings()->setPaintOpOpacity(opacity);
 
@@ -263,6 +279,22 @@ void paintImage(Job &job, const QJsonObject &o)
     stamp(job, device, o);
 }
 
+// Makes the pixels of the paint, on other threads. True when they are up to date.
+bool look(Job &job)
+{
+    if (!job.behind && !job.looking) return true;
+    if (!job.hidden->isIdle()) return false;
+    if (!job.looking) {
+        wet::LiveSP live = job.live;
+        job.looking = std::make_shared<std::future<wet::Picture>>(std::async(std::launch::async, [live] { return wet::picture(*live); }));
+        job.behind = false;
+    }
+    if (job.looking->wait_for(std::chrono::seconds(0)) != std::future_status::ready) return false;
+    wet::show(job.looking->get(), job.copy->paintDevice()); job.looking.reset();
+    job.live->shown = new KisPaintDevice(*job.copy->paintDevice());
+    return true;
+}
+
 // Hands items to Krita for a few milliseconds, so that the window never freezes.
 // Fills and pictures wait until the strokes before them are finished. Returns true when all is painted.
 bool feed(Job &job)
@@ -278,6 +310,13 @@ bool feed(Job &job)
     while (job.next < items.size() && clock.elapsed() < 12) {
         const QJsonObject o = items[job.next].toObject();
         const QString kind = o["kind"].toString();
+        if (job.engine) {
+            const wet::Engine *mine = engineOf(o);
+            if (mine) {
+                if (job.foreign) { if (!job.hidden->isIdle()) return false; wet::follow(*job.live, job.copy->paintDevice()); job.foreign = false; }
+                job.behind = true;
+            } else { if (!look(job)) return false; job.foreign = true; }
+        }
         if (kind == "stroke") {
             paintStroke(job, *job.prepared[job.next]);
         } else {
@@ -288,7 +327,7 @@ bool feed(Job &job)
         }
         ++job.next;
     }
-    return job.next == items.size() && job.hidden->isIdle();
+    return job.next == items.size() && job.hidden->isIdle() && look(job);
 }
 
 // Some smudge brushes also pick up the colours of other layers.
@@ -335,9 +374,9 @@ void start(Job &job)
         device = new KisPaintDevice(*real);              // shares unchanged pixels, so this is cheap
         if (clear) device->clear(job.only);
     }
-    job.seen = real->sequenceNumber();
     job.next = 0;
     job.prepared.clear();
+    if (job.copy) wet::detach(job.copy->paintDevice().data());
     job.hidden = new KisImage(nullptr, image->width(), image->height(), image->colorSpace(), "krita-mcp hidden");
     // Krita renders brush marks on several threads, and animated tips take random numbers while they
     // are rendered. With one thread the order is fixed, so the same strokes always give the same pixels.
@@ -346,6 +385,21 @@ void start(Job &job)
     if (readsOtherLayers(job))
         job.hidden->addNode(new KisPaintLayer(job.hidden, "below", OPACITY_OPAQUE_U8, everythingBelow(image, nodeOf(image, job.layer))));
     job.hidden->addNode(job.copy);
+    job.engine = nullptr; job.live.reset(); job.looking.reset(); job.behind = job.foreign = false;
+    for (const auto &item : job.json["items"].toArray()) {
+        const wet::Engine *one = engineOf(item.toObject()); if (!one) continue;
+        need(!job.engine || one == job.engine, "one call cannot paint with oil and with watercolour. Use two sections");
+        job.engine = one;
+    }
+    if (job.engine) {
+        need(job.only.isEmpty(), "this paint cannot be repainted in parts");
+        job.live = std::make_shared<wet::Live>();
+        if (clear) { job.live->paint = wet::Paint(job.engine, image->size()); job.live->paint.note = wet::lookOf(image); }
+        else { AtFrame at(real, image, job.frame); job.live->paint = wet::of(real, image, QUuid(job.layer), job.engine, job.frame); }
+        job.live->shown = new KisPaintDevice(*job.copy->paintDevice());
+        wet::attach(job.copy->paintDevice().data(), job.live);
+    }
+    job.seen = real->sequenceNumber();       // last, because looking at a frame changes it
     if (job.hidden->root()->childCount() > 1) job.hidden->refreshGraphAsync();
     const QString inside = job.json["inside"].toString();
     job.inside = inside.isEmpty() ? nullptr : readMask(inside, job.hidden);
@@ -371,6 +425,7 @@ CORE_API char *core_paint(const char *text)
 {
     return guarded([&]() -> QJsonObject {
         sweep();
+        wet::forgetClosed();
         Job job;
         job.json = QJsonDocument::fromJson(text).object();
         job.doc = job.json["doc"].toString();
@@ -423,6 +478,10 @@ CORE_API char *core_place(const char *text)
                 const QRect area = job.only.isEmpty() ? made->extent() | real->extent() : job.only;
                 kept << keep(real);
                 put(made, real, area, step);
+                if (job.engine) {
+                    if (job.foreign) wet::follow(*job.live, made);
+                    wet::remember(real, image, node->uuid(), job.live->paint, job.frame);
+                }
                 areas << toArray(area);
                 dirty << qMakePair(node, area);
             }
@@ -471,6 +530,51 @@ CORE_API char *core_snapshot(const char *docId, const char *layerId, int frame, 
         if (!area.isEmpty()) node->setDirty(area);
         return out;
     });
+}
+
+// Changes how the paint of the whole drawing is shown, and shows it again. No stroke is painted.
+// Replies with the layers that changed and a snapshot of each.
+CORE_API char *core_look(const char *docId, const char *text)
+{
+    return guarded([&]() -> QJsonObject {
+        KisImageSP image = imageOf(docId);
+        const QByteArray note = QJsonDocument(QJsonDocument::fromJson(text).object()).toJson(QJsonDocument::Compact);
+        if (!image->tryBarrierLock()) return {{"done", false}, {"busy", true}};
+        QJsonArray layers, areas, kept; QList<QPair<KisNodeSP, QRect>> dirty;
+        auto *step = new KUndo2Command(kundo2_noi18n("Agent: light"));
+        for (const QUuid &id : wet::layersWithPaint(image)) {
+            KisNodeSP node = KisLayerUtils::findNodeByUuid(image->root(), id); if (!node || !node->paintDevice()) continue;
+            KisPaintDeviceSP real = node->paintDevice(); AtFrame at(real, image, 0);
+            const wet::Engine *engine = wet::engineOf(image, id); if (!engine) continue;
+            wet::Live live; live.paint = wet::of(real, image, id, engine, 0); live.paint.note = note; live.dirty = live.paint.area();
+            if (live.dirty.isEmpty()) continue;
+            KisPaintDeviceSP made = new KisPaintDevice(*real); wet::show(wet::picture(live), made);
+            const QRect area = made->extent() | real->extent(); kept << keep(real); put(made, real, area, step);
+            wet::remember(real, image, id, live.paint, 0);
+            layers << id.toString(); areas << toArray(area); dirty << qMakePair(node, area);
+        }
+        wet::setLook(image, note); image->unlock();
+        if (step->childCount()) image->undoAdapter()->addCommand(step); else delete step;
+        for (auto &d : dirty) d.first->setDirty(d.second);
+        return {{"done", true}, {"layers", layers}, {"areas", areas}, {"snapshots", kept}};
+    });
+}
+
+// Puts all paint into the document, so that saving the file saves it.
+CORE_API char *core_store_paint(const char *docId)
+{
+    return guarded([&]() -> QJsonObject {
+        try { wet::storeInDocument(imageOf(docId)); }
+        catch (const std::exception &e) { if (!qstrcmp(e.what(), "busy")) return {{"done", false}, {"busy", true}}; throw; }
+        return {{"done", true}, {"megabytes", double(wet::bytes()) / 1048576}};
+    });
+}
+
+// Adds our engines and their brushes to Krita.
+void addOilEngine();
+CORE_API char *core_engines()
+{
+    return guarded([]() -> QJsonObject { addOilEngine(); return {{"done", true}}; });
 }
 
 CORE_API char *core_info()

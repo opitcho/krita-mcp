@@ -6,7 +6,7 @@ from PyQt5.QtGui import QColor
 from PyQt5.QtCore import QPoint
 from PyQt5.QtWidgets import QApplication
 lib = ctypes.CDLL(REPO + "/build/lib/libkrita_core.dylib")
-for f in ("core_paint","core_place","core_cancel","core_info","core_frame","core_snapshot","core_oil_engine","core_brush","core_presets"): getattr(lib,f).restype = ctypes.c_void_p
+for f in ("core_paint","core_place","core_cancel","core_info","core_frame","core_snapshot","core_engines","core_look","core_store_paint","core_brush","core_presets"): getattr(lib,f).restype = ctypes.c_void_p
 lib.core_free.argtypes=[ctypes.c_void_p]
 def call(fn,*a):
     p = fn(*[x.encode() if isinstance(x,str) else x for x in a]); t = ctypes.string_at(p).decode(); lib.core_free(p); return json.loads(t)
