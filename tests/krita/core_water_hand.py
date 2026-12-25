@@ -4,8 +4,8 @@ import hashlib
 from PyQt5.QtCore import Qt, QEvent, QPointF
 from PyQt5.QtGui import QMouseEvent, QFocusEvent
 from PyQt5.QtWidgets import QWidget, QMdiArea
-lib.core_water_engine.restype = lib.core_water_dry.restype = ctypes.c_void_p
-call(lib.core_water_engine); W, H = 1200, 800
+lib.core_engines.restype = lib.core_water_dry.restype = ctypes.c_void_p
+call(lib.core_engines); W, H = 1200, 800
 def px(): return hashlib.sha1(bytes(l.pixelData(0, 0, W, H))).hexdigest()[:8]
 def check(what, ok, extra=""): print("ok  " if ok else "FAIL", what, extra)
 undo = lambda: (d.waitForDone(), app.action("edit_undo").trigger(), QApplication.processEvents(), d.waitForDone())

@@ -12,6 +12,8 @@ the library stays off until the user turns it on again in the Agent panel.
     call("core_snapshot", doc_id, layer_id, 0, "restore", 12)        "keep", "restore" or "drop"
     call("core_frame", doc_id, layer_id, 12, "blank")                -> {"done": True, "frame": 12}
     call("core_brush", {...}), call("core_presets", {...})           make a brush, list brushes
+    call("core_look", doc_id, {"relief": 1})         how the thickness of all oil paint is shown
+    call("core_store_paint", doc_id)                 puts the paint behind the pixels into the document, before saving
     call("core_brush_file", {"name": ..., "action": "save", "path": ...})    "save" or "load" one brush as a file
 
 `doc_id` is the id of the root node. Dictionaries and lists become JSON text, and {"error": ...}
@@ -33,8 +35,7 @@ from .errors import ToolError
 
 BUILT_FOR = "5.3.5"
 FUNCTIONS = ("core_paint", "core_place", "core_cancel", "core_snapshot", "core_frame",
-             "core_brush", "core_presets", "core_brush_file", "core_water_engine", "core_water_dry", "core_store_paint")
-WATER_FILE = "w_watercolour.kpp"
+             "core_brush", "core_presets", "core_brush_file", "core_look", "core_store_paint", "core_engines", "core_water_dry")
 library = None
 reason = None           # why there is no library
 crashed = False         # the user can turn it on again
@@ -63,13 +64,14 @@ def load(krita_version, guard):
             f.write(str(os.getpid()))
         try:
             connect(ctypes.CDLL(path))
-            try:
-                call("core_water_engine")       # our brush engine, and its brush if Krita does not have it yet
-            except ToolError as err:
-                print("krita-mcp: no watercolour:", err)
         except (OSError, AttributeError) as err:
             os.unlink(guard)
             refuse(f"The painting library cannot be loaded: {err}")
+            return
+        try:
+            call("core_engines")                # our own paint, as brushes of Krita
+        except ToolError as err:                # everything else works without it
+            print("krita-mcp: our own paint is missing:", err)
 
 
 def is_left_over(guard):
@@ -96,17 +98,6 @@ def connect(loaded):
 def refuse(why):
     global library, reason
     library, reason = None, why
-
-
-def load_if_used_before():
-    """When Krita starts: our watercolour brush only works by hand while the library is loaded."""
-    from krita import Krita
-    try:
-        folder = os.path.join(Krita.instance().getAppDataLocation(), "paintoppresets")
-        if os.path.exists(os.path.join(folder, WATER_FILE)):
-            ready()
-    except Exception as err:                    # Krita must start in any case
-        print("krita-mcp:", err)
 
 
 def guard_file():

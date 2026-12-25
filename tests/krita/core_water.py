@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # run with: python3 tests/krita/run.py tests/krita/core_water.py <name>
 import hashlib
-lib.core_water_engine.restype = lib.core_water_dry.restype = ctypes.c_void_p
+lib.core_engines.restype = lib.core_water_dry.restype = ctypes.c_void_p
 W, H = 700, 500; B = "w) Watercolour"
-print(call(lib.core_water_engine))
+print(call(lib.core_engines))
 def px(l): return hashlib.sha1(bytes(l.pixelData(0, 0, W, H))).hexdigest()[:8]
 def check(what, ok, extra=""): print("ok  " if ok else "FAIL", what, extra)
 undo = lambda: (d.waitForDone(), app.action("edit_undo").trigger(), QApplication.processEvents(), d.waitForDone())

@@ -75,6 +75,7 @@ krita(doc="study.kra", calls=[
 | `setAudioTracks(files)` | sound for the animation |
 | `setAudioLevel(level)` | volume, 0 to 1 |
 | `refreshProjection()` | compute the picture again |
+| `paintLight(relief, shine?, from?, color?)` | how thick oil paint is shown in the whole drawing. relief 1 is normal, 0 is flat. shine 0 is normal: no light is added. from: where the lamp is, 0 right, 90 above, 180 left; 126 is normal. No stroke is painted again |
 
 ### Every layer and mask
 

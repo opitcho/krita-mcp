@@ -68,14 +68,19 @@ def keep(doc, name):
 _engines = {}
 
 
-def is_water(name):
-    """Is it a brush of our watercolour engine?"""
+def engine_of(name):
+    """Krita's name of the engine of a brush."""
     from krita import Preset
     if name not in _engines:
         found = every().get(name)
-        engine = re.search(r'paintopid="(\w+)"', Preset(found).toXML()) if found else None
-        _engines[name] = engine[1] if engine else ""
-    return _engines[name] == "watercolour"
+        id = re.search(r'paintopid="(\w+)"', Preset(found).toXML()) if found else None
+        _engines[name] = id[1] if id else ""
+    return _engines[name]
+
+
+def is_water(name):
+    """Is it a brush of our watercolour engine?"""
+    return engine_of(name) == "watercolour"
 
 
 def repaints_in_parts(name):

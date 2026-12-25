@@ -14,7 +14,7 @@ import math
 import re
 from xml.etree import ElementTree
 
-from . import changes, nodes, paths
+from . import changes, drawing, nodes, paths
 from .errors import ToolError, nearest
 
 # Kinds: krita; doc; any (layers and masks); layer; a type such as grouplayer; selection; filter; settings; shape.
@@ -68,6 +68,7 @@ doc | setFullClipRangeEndTime! | frame:frame | last frame of the clip
 doc | setAudioTracks! | files:sounds | sound for the animation
 doc | setAudioLevel! | level:part | volume, 0 to 1
 doc | refreshProjection |  | compute the picture again
+doc | paintLight! | relief:thickness, shine:part?, from:turn?, color:color? | how thick oil paint is shown in the whole drawing. relief 1 is normal, 0 is flat. shine 0 is normal: no light is added. from: where the lamp is, 0 right, 90 above, 180 left; 126 is normal. No stroke is painted again
 any | name |  | the layer's own name, without its folders
 any | type |  | such as paintlayer or filtermask
 any | bounds |  | the area it covers
@@ -362,6 +363,7 @@ READERS = {
     "whole": _whole(-100000, 100000), "side": _whole(1, nodes.MAX_SIDE), "byte": _whole(0, 255), "label": _whole(0, 8),
     "radius": _whole(0, 1000), "frame": _whole(0, 100000), "fps": _whole(1, 120),
     "number": _number(-100000, 100000), "degrees": _number(-89, 89), "part": _number(0, 1),
+    "thickness": _number(0, 3), "turn": _number(0, 360),
 }
 
 
@@ -496,6 +498,15 @@ def check_special(doc, target, method, args):
         nodes.check_size(*(args[:2] if method == "scaleImage" else args[2:4]))
 
 
+def light_of(call):
+    types, _, _ = ALLOWED["doc"]["paintLight"]
+    given = call.get("args") or []
+    if set(call) - {"on", "do", "args"} or not isinstance(given, list) or not 1 <= len(given) <= len(types):
+        raise ToolError("paintLight takes these arguments: relief, and if you want shine, from and color.")
+    args = {name: read_argument(name, kind.rstrip("?"), value, None) for (name, kind), value in zip(types, given)}
+    return {name: value.name() if name == "color" else value for name, value in args.items()}
+
+
 def run_one(context, call):
     if not isinstance(call, dict) or not {"on", "do"} <= set(call) <= {"on", "do", "args"}:
         raise ToolError('A call is {"on": ..., "do": ..., "args": [...]}.')
@@ -530,7 +541,10 @@ def krita(session, doc, calls):
     for number, call in enumerate(calls):
         yield from nodes.idle(doc)
         try:
-            result = run_one(context, call)
+            if isinstance(call, dict) and call.get("on") == "doc" and call.get("do") == "paintLight":
+                result = yield from drawing.paint_light(doc, light_of(call))
+            else:
+                result = run_one(context, call)
         except Exception as err:
             done = f" Calls 0 to {number - 1} were done." if number > 1 else " Call 0 was done." if number else ""
             failed = ToolError(f"Call {number}: {err}{'' if str(err).endswith('.') else '.'}{done}", getattr(err, "closest", ()))

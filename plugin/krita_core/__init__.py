@@ -14,7 +14,7 @@ else:
         def setup(self):
             panel.core = Core()
             panel.core.start()
-            QTimer.singleShot(0, loader.load_if_used_before)        # when Krita has started
+            QTimer.singleShot(0, loader.ready)      # the user's brushes can be ours. Once Krita has started, or it can fail to start
 
         def createActions(self, window):
             action = window.createAction("krita_core_send", "Send to agent", "tools/scripts")

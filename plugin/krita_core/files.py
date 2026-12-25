@@ -132,14 +132,13 @@ def save(session, doc, path=None, close=False):
     if full != own and full in nodes.open_documents():
         raise ToolError(f"{path} is open as another drawing. Choose another name.")
     yield from nodes.idle(doc)
+    if full.lower().endswith(KRA) and loader.library:
+        yield from loader.when_free("core_store_paint", nodes.layer_id(doc.rootNode()))
     os.makedirs(os.path.dirname(full), exist_ok=True)
     paths.keep_previous(full)
     settings = InfoObject()
     settings.setProperties({"alpha": True, "compression": 6, "forceSRGB": True, "indexed": False, "interlaced": False}
                            if full.lower().endswith(".png") else {})
-
-    if full.lower().endswith(KRA) and loader.library:       # the wet paint behind the pixels goes into the file too
-        yield from loader.when_free("core_store_paint", nodes.layer_id(doc.rootNode()))
 
     def write():
         with no_dialogs(doc):
