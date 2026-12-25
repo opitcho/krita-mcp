@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // core_brush makes a new brush from an installed one. core_presets lists brushes and their settings.
 #include "core.h"
+#include "water.h"
 
 #include <QBuffer>
 #include <QFile>
@@ -51,12 +52,13 @@ const QVector<CurveSetting> CURVE_SETTINGS = {
 
 const QMap<QString, QString> OTHER_SETTINGS = {
     {"blend", "CompositeOp"}, {"texture_scale", "Texture/Pattern/Scale"}, {"over_thick", "PaintThicknessThicknessMode"},
-    {"mix_with", "MergedPaint"}, {"bristles", "HairyBristle/density"}, {"paint_load", "HairyInk/inkAmount"}, {"soak", "HairyInk/soak"}};
+    {"mix_with", "MergedPaint"}, {"bristles", "HairyBristle/density"}, {"paint_load", "HairyInk/inkAmount"}, {"soak", "HairyInk/soak"},
+    {"water", "Water/water"}, {"pigment", "Water/pigment"}, {"dryness", "Water/dryness"}, {"paint", "Water/paint"}};      // watercolour
 
 // "tip_order" lives in the tip file. "distance" is the length of the "_by_distance" curves.
 const QStringList PLAIN = {"size", "spacing", "angle", "opacity", "flow", "scatter", "relief", "smudge", "color_rate", "blend",
                            "texture_scale", "over_thick", "mix_with", "bristles", "paint_load", "soak", "tip_order", "distance",
-                           "load", "length", "mix"};
+                           "load", "length", "mix", "water", "pigment", "dryness", "paint"};
 
 // The settings of our own oil paint (oil_op.cpp), with their limits.
 struct OilSetting { const char *plain, *krita; double low, high; };
@@ -73,7 +75,7 @@ const QMap<QString, QString> FOLLOWS = {{"pressure", "pressure"}, {"distance", "
 const QMap<QString, QString> ENGINES = {{"paintbrush", "pixel"}, {"colorsmudge", "smudge"}, {"hairybrush", "bristle"},
     {"mypaintbrush", "MyPaint"}, {"spraybrush", "spray"}, {"deformbrush", "deform"}, {"sketchbrush", "sketch"},
     {"roundmarker", "quick"}, {"hatchingbrush", "hatching"}, {"gridbrush", "grid"}, {"experimentbrush", "shape"},
-    {"duplicate", "clone"}, {"curvebrush", "curve"}, {"particlebrush", "particle"}, {"tangentnormal", "tangent normal"}, {"oilpaint", "oil"}};
+    {"duplicate", "clone"}, {"curvebrush", "curve"}, {"particlebrush", "particle"}, {"tangentnormal", "tangent normal"}, {"watercolour", "watercolour"}, {"oilpaint", "oil"}};
 
 QString engineName(const QString &id) { return ENGINES.value(id, id); }
 
@@ -545,6 +547,13 @@ struct Change {
 
     void setPlain(const QString &name, const QJsonValue &v)
     {
+        if (name == "water" || name == "pigment" || name == "dryness" || name == "paint") {
+            const QString krita = OTHER_SETTINGS[name]; if (!has(krita)) return missing(name);
+            if (name != "paint") { settings()->setProperty(krita, numberIn(name, v, 0, name == "water" ? 5 : name == "pigment" ? 4 : 1)); return; }
+            QStringList all; for (const auto &p : water::paints()) all << QString::fromStdString(p.name);
+            check(v.toString().isEmpty() || all.contains(v.toString()), "paint: there is no paint named \"" + v.toString() + "\"", closestTo(v.toString(), all));
+            settings()->setProperty(krita, v.toString()); return;
+        }
         KisPaintOpSettings *s = settings();
         auto *tipped = dynamic_cast<KisBrushBasedPaintOpSettings *>(s);
         const CurveSetting curve = curveSetting(name, engine);

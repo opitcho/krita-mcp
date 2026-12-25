@@ -22,6 +22,10 @@
 | `bristles` | how dense the hairs are | `HairyBristle/density` | bristle |
 | `paint_load` | how much paint the hairs hold | `HairyInk/inkAmount` | bristle |
 | `soak` | the hairs pick up colour that is there | `HairyInk/soak` | bristle |
+| `water` | how much water is in the brush, 0 to 5. In a stroke it is called `wet` | `Water/water` | watercolour |
+| `pigment` | how much paint is in the water, 0 to 4 | `Water/pigment` | watercolour |
+| `dryness` | how much of the paper's hollows a stroke skips, 0 to 1 | `Water/dryness` | watercolour |
+| `paint` | the name of a [paint](brushes/water/paints.md), instead of the colour of the stroke | `Water/paint` | watercolour |
 | `load` | how much paint is on the brush: 1 is normal, 0.3 is a dry brush | `Oil/load` | oil |
 | `length` | after how many brush widths the paint runs out | `Oil/length` | oil |
 | `mix` | how much wet paint is dragged along: 0 none, 1 most | `Oil/mix` | oil |
@@ -76,6 +80,7 @@ The engine comes from the `base` brush and cannot be changed by a setting. The c
 | curve | `curvebrush` | 1 | draws curves between points of the stroke |
 | particle | `particlebrush` | 1 | lines pulled by particles that follow the pen |
 | tangent normal | `tangentnormal` | 1 | turns tilt into the colours of a normal map |
+| watercolour | `watercolour` | added by krita-mcp | water and pigment that run and dry; see [its card](brushes/water/w-watercolour.md) |
 | oil | `oilpaint` | 1, from the plugin | wet paint with thickness, see [SKILL.md](SKILL.md#oil-paint) |
 
 A setting that an engine does not have changes nothing, and `make_brush` says so.

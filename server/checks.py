@@ -7,12 +7,13 @@ from difflib import get_close_matches
 from common import geometry as g
 from common.formats import need, number
 from common import strokes as st
+from common.paints import PAINTS
 
 from . import pictures as pic
 
 MOST_STROKES, MOST_POINTS, FAR, MOST_FRAME = 500, 2000, 100_000, 100_000
 PICTURES = (".png", ".jpg", ".jpeg", ".webp")
-PAINT = ("brush", "color", "size", "opacity", "erase", "seed")
+PAINT = ("brush", "color", "size", "opacity", "erase", "wet", "pigment", "seed")
 PLACE = ("at", "width", "height", "turn", "mirror")
 KINDS = {                    # what each kind of entry in `strokes` can have
     "copy": ("copy", "strokes", "move", "scale", "turn", "mirror", *PAINT),
@@ -20,6 +21,7 @@ KINDS = {                    # what each kind of entry in `strokes` can have
     "svg": ("svg", *PLACE, *PAINT),
     "path": ("path", "pressure", "tilt", "time", "fill", "soften", *PAINT),
     "points": ("points", "straight", "fill", "soften", *PAINT),
+    "wait": ("wait",), "dry": ("dry",), "tilt": ("tilt",),      # between strokes of watercolour
 }
 REST_OF_POINT = (("pressure", 0, 1), ("tilt_x", -60, 60), ("tilt_y", -60, 60), ("milliseconds", 0, 3_600_000))
 STORED = ("n", "order", "frame", "painter", "curve", "on_line")     # `strokes` returns these; sent back, they mean nothing
@@ -106,6 +108,17 @@ def adjust(value, where):
 
 # --- strokes ----------------------------------------------------------------------------------
 
+def color(value, key):
+    """{key: "#rrggbb"}, and also paint when it is the name of a watercolour paint, such as "burnt sienna"."""
+    name = " ".join(str(value).lower().replace("_", " ").split())
+    if name in PAINTS:
+        return {key: PAINTS[name], "paint": name}
+    try:
+        return {key: pic.color(value)}
+    except ValueError as err:
+        raise ValueError(f"{err}. A watercolour paint has a name, such as ultramarine.{closest(value, PAINTS)}") from None
+
+
 def paint(entry, where):
     """Brush, colour, size, opacity and erase. A brush is a name, or an object that also holds the others."""
     out = {}
@@ -116,11 +129,14 @@ def paint(entry, where):
         need(brush.get("name") is None or (isinstance(brush["name"], str) and brush["name"].strip()), f"{where}: the brush name must be text")
         out = {**paint({k: v for k, v in brush.items() if k != "name"}, f"{where} brush"), **({"brush": brush["name"]} if brush.get("name") else {})}
     if entry.get("color") is not None:
-        out["color"] = pic.color(entry["color"])
+        out.update(color(entry["color"], "color"))
     if entry.get("size") is not None:
         out["size"] = in_range(entry["size"], 0.01, 10000, f"{where} size")
     if entry.get("opacity") is not None:
         out["opacity"] = in_range(entry["opacity"], 0, 1, f"{where} opacity")
+    for key, high in (("wet", 5), ("pigment", 4)):
+        if entry.get(key) is not None:
+            out[key] = in_range(entry[key], 0, high, f"{where} {key}")
     if entry.get("erase") is not None:
         need(isinstance(entry["erase"], bool), f"{where} erase must be true or false")
         out["erase"] = entry["erase"]
@@ -191,7 +207,8 @@ def stroke(entry, where):
                 need(not filled, f"{where}: a fill has no {key}")
                 out[key] = along(entry[key], f"{where} {key}", check)
     if filled:
-        out["fill"] = pic.color(entry["fill"])
+        out.pop("paint", None)
+        out.update(color(entry["fill"], "fill"))
         out["soften"] = in_range(entry.get("soften") or 0, 0, 1000, f"{where} soften")
         x, y, w, h = g.bounds(st.outline(out))
         need(w > 0 and h > 0, f"{where}: the filled shape has no area")
@@ -203,12 +220,23 @@ def stroke(entry, where):
 def kind(entry, where):
     """Which kind of entry this is. Refuses unknown keys."""
     need(isinstance(entry, dict), f"{where} must be an object, such as {{\"points\": [[512, 340], [597, 331]]}}")
-    found = [k for k in KINDS if k in entry]
+    found = [k for k in KINDS if k in entry and (k != "tilt" or "path" not in entry)]
     if "copy" in found:
         found = ["copy"]
-    need(len(found) == 1, f"{where} needs exactly one of points, path, image, svg or copy")
+    need(len(found) == 1, f"{where} needs exactly one of points, path, image, svg or copy; or, between strokes of watercolour, wait, dry or tilt")
     known({k: v for k, v in entry.items() if k not in STORED}, KINDS[found[0]], where)
     return found[0]
+
+
+def mark(entry, where):
+    """What happens between two strokes of watercolour."""
+    if "wait" in entry:
+        return {"wait": whole(entry["wait"], 1, 5000, f"{where} wait (steps of the water: 60 is a little, 150 is half dry)")}
+    if "dry" in entry:
+        need(entry["dry"] is True, f"{where} dry must be true")
+        return {"dry": True}
+    need(isinstance(entry["tilt"], (list, tuple)) and len(entry["tilt"]) == 2, f"{where} tilt must be [x, y] in degrees, such as [0, 8]: the paint runs down")
+    return {"tilt": [in_range(v, -20, 20, f"{where} tilt") for v in entry["tilt"]]}
 
 
 def image(entry, where):

@@ -4,7 +4,7 @@
 A call is painted on hidden copies and placed in one step (loader.py). The strokes are stored right
 after that (store.py), and what is needed to take the call back is remembered (history.py).
 """
-from . import history, loader, nodes, painting, store
+from . import brushes, history, loader, nodes, painting, store
 from .common import geometry as g
 from .errors import ToolError
 
@@ -96,7 +96,12 @@ def draw(session, doc, layer, strokes=None, brush=None, replace=None, inside=Non
     old = [node for name, node in nodes.walk(doc.rootNode()) if name == str(layer).strip("/")]
     earlier = [s for s in store.strokes(doc, old[0]) if "brush" in s] if len(old) == 1 else []
     new = painting.complete(doc, strokes or [], brush, earlier[-1] if earlier else None, inside, frame)
+    kept = [] if replace == "all" else earlier
+    if {"watercolour", "oilpaint"} <= {brushes.engine_of(s["brush"]) for s in kept + new if "brush" in s}:
+        raise ToolError("One section cannot have both oil and watercolour. Use two sections.")
     node, made_layers = section_layer(doc, layer)
+    if made_layers and any(brushes.is_water(s["brush"]) for s in new if "brush" in s):
+        node.setBlendingMode("multiply")        # the layers below shine through, as through real glazes
     try:
         yield from nodes.idle(doc)
         return (yield from history.on_new_pixels(lambda: _draw(doc, node, new, replace, frame)))

@@ -7,7 +7,7 @@ compatibility: Needs the krita-mcp server and Krita 5.3.5.
 
 # Drawing in Krita
 
-You draw with strokes: lists of points with pressure, painted by Krita's own brush engines, or by the oil engine that the plugin adds. Every group of strokes has a name, is stored in the drawing, and can be changed later.
+You draw with strokes: lists of points with pressure, painted by Krita's own brush engines, or by the two engines that the plugin adds, for oil and for watercolour. Every group of strokes has a name, is stored in the drawing, and can be changed later.
 
 This page says what exists. The other pages say more about one part each.
 
@@ -17,6 +17,7 @@ This page says what exists. The other pages say more about one part each.
 | `brushes/<family>.md` | Which one in that family? One line for each brush, one picture that compares them |
 | `brushes/<family>/<brush>.md` | Is this the right one? The full card. |
 | [generated-pictures.md](generated-pictures.md) | I can also make pictures. How do they become things in the scene, brushes, textures or guides? |
+| [brushes/water/w-watercolour.md](brushes/water/w-watercolour.md) | How does wet paint work? Waiting, drying, tilting, and what it cannot do |
 | [make-a-brush.md](make-a-brush.md) | None of them fits. How do I make one? |
 | [brush-settings.md](brush-settings.md) | Which setting changes what? |
 | [animate.md](animate.md) | How do I make it move? |
@@ -56,6 +57,10 @@ The description of each tool has all its arguments and an example.
 
 **To be written from experience:** a worked example of look, draw, look again and correct, with the pictures of each step.
 
+## Wet paint
+
+With the brush `w) Watercolour`, the paint of a section stays wet from one call to the next. `{"wait": 100}` and `{"dry": true}` among the strokes let time pass, and `undo`, Ctrl+Z, `replace` and reopening bring back the wetness as well as the pixels. The [card](brushes/water/w-watercolour.md) has the arguments and the limits, and the [paints](brushes/water/paints.md) have names. A long call can answer `"status": "painting"`; the same call again waits for it.
+
 ## Oil paint
 
 `o) Oil`, and every brush made from it, paints with paint that has thickness and stays wet. Its engine is part of the plugin, not of Krita.
@@ -71,7 +76,7 @@ The description of each tool has all its arguments and an example.
 
 - There are no real swirls: paint does not flow by itself. Folds and lumps are placed by rule, not by a simulation of the liquid.
 - Paint never dries by itself. Another layer lies on top without mixing. Paint from other brushes, images and changes made with other tools count as dry and flat.
-- `opacity` below 1 is refused. One call cannot use oil together with another wet engine.
+- `opacity` below 1 is refused. One section cannot have both oil and watercolour.
 - Only the first frame of an animation remembers its wet paint. In other frames each call starts on dry paint.
 
 ## Working with others

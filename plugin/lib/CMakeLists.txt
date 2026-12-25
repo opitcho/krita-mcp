@@ -22,7 +22,8 @@ endforeach()
 list(APPEND DIRS ${SOURCES_DIR}/krita/plugins/paintops/libpaintop)
 list(REMOVE_DUPLICATES DIRS)
 
-add_library(krita_core SHARED paint.cpp frame.cpp brush.cpp wet_paint.cpp wet_store.cpp oil.cpp oil_op.cpp)
+add_library(krita_core SHARED paint.cpp frame.cpp brush.cpp wet_paint.cpp wet_store.cpp oil.cpp oil_op.cpp water.cpp water_op.cpp)
+set_source_files_properties(water.cpp PROPERTIES COMPILE_OPTIONS -fno-math-errno)      # exact sums, so never -ffast-math
 target_compile_definitions(krita_core PRIVATE QT_NO_KEYWORDS)
 target_compile_options(krita_core PRIVATE -fno-operator-names -Wno-everything -F${FW})
 target_include_directories(krita_core PRIVATE ${GEN} ${SOURCES_DIR}/krita/libs ${DIRS})

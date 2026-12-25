@@ -184,6 +184,19 @@ What was different from the plan: Qt refuses to seed its shared random generator
 
 Two things to know. Krita drops Ctrl+Z if it is pressed while the picture is still being refreshed; that is also true for the user's own strokes. And one early run of the item test passed 17 of 18 checks; which one failed was not recorded, and the 20 runs with recorded results after it all passed.
 
+**Watercolour, 25 December 2026:** an engine of our own in Krita, by hand and through the MCP server.
+
+| Test | Result |
+|---|---|
+| the same strokes again; five calls instead of one; 1, 3 or 4 threads | identical pixels |
+| undo, Ctrl+Z, redo, close and reopen, then go on painting wet | identical to never having stopped |
+| `replace` one stroke | the whole section is painted again, identical to painting it that way at first |
+| wash of 2400 x 1600 | 7 seconds with 4 threads |
+| 700 x 500 with a wash and strokes | 1.2 seconds; Krita's window is never busy for more than 1 ms at a time |
+| painting by hand, simulated mouse | longest pause 9 ms. Still to be tried with a real pen |
+
+Fine, branching blooms did not work after two tries; they stay lobed. When Krita makes its list of brushes anew, it leaves out brushes of engines it does not know yet. Our library adds them again when it is loaded.
+
 **From the brush handoff written after the Paris drawings:**
 
 - Those three pictures used 13,308 strokes in 61 calls. One picture is about 4,400 strokes, so a section must stay small enough to repaint, and one of these stroke plans becomes a speed test.

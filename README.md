@@ -19,7 +19,7 @@ It works with every agent program that speaks [MCP](https://modelcontextprotocol
 | **Look** | Pictures of the drawing or a part of it, with a grid, beside a reference, or with exact colours |
 | **Use pictures** | Place, crop, cut out, put in perspective, recolour, and paint over them |
 | **Mix with generated art** | An agent that can make images can turn them into things in the scene, brush tips, paper, guides or animation, and draw over them: [how](skill/generated-pictures.md) |
-| **Use brushes** | All the brushes that come with Krita, each with a card that shows what it does |
+| **Use brushes** | Oil and watercolour that behave like paint, and all the brushes that come with Krita, each with a card that shows what it does |
 | **Make brushes** | From any brush, with own tips, textures and settings. They appear in Krita, so you can use them too |
 | **Animate** | Frame by frame, or by moving parts of a drawing; export to GIF and MP4 |
 | **Work together** | Several agents in one drawing, each on its own named layers. You press *Send to agent* in Krita when it is their turn |
@@ -29,6 +29,18 @@ It works with every agent program that speaks [MCP](https://modelcontextprotocol
 ![The same sunflower painted with six thick-paint brushes](docs/images/sunflowers.webp)
 
 *Two of the 20 brush families in the skill. Every picture is painted through the server.*
+
+## Real paint
+
+Krita's brushes stamp a shape along a line. That is fine for pencil and ink, but it does not behave like paint. So the plugin adds two engines of its own to Krita:
+
+| **Oil** | **Watercolour** |
+|---|---|
+| ![A field with a tree and a low sun, in thick oil](docs/images/oil-field.webp) | ![A village at night under a full moon, in watercolour](docs/images/water-night.webp) |
+| ![A head, painted in oil](docs/images/oil-head.webp) | ![A pear in watercolour](docs/images/water-pear.webp) |
+| Bristles carry paint, drag the wet colour below along, and run dry. The paint has a thickness, shown only in lighter and darker tones of its own colour, so a night stays dark | Water flows, soaks into the paper and carries the pigment. Dark edges, soft wet borders and grain come out of that. 16 paints behave differently: some are grainy, some stain |
+
+*All four are painted through the server.* Paint stays wet between calls, through undo, and after closing and opening the file. What they cannot do yet: oil has no real swirls, watercolour blooms do not branch like feathers, and paint does not mix between layers. How they work: [oil](docs/oil-paint.md) and [watercolour](skill/brushes/water/w-watercolour.md).
 
 ## Can it really draw?
 
@@ -98,7 +110,7 @@ agent program ── MCP ──> server (Python) ── local socket ──> plu
 ## Good to know
 
 - Early software: it runs on macOS with Krita 5.3.5 only. After an update of Krita the library stays off until it is built for the new version.
-- Krita's own watercolour brushes imitate watercolour, and its thick paint does not mix wet. Our own engines for oil and watercolour are being built.
+- Oil and watercolour have been painted by agents and with a simulated mouse. A real pen has not been tried yet.
 - An agent's `undo` does not cover calls of the `krita` tool. Ctrl+Z in Krita does, for most of them.
 - To remove it, delete `krita_core` and `krita_core.desktop` from `~/Library/Application Support/krita/pykrita`, and `krita_core.action` from `actions` beside it.
 

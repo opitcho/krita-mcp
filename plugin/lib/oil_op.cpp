@@ -190,8 +190,9 @@ QImage icon()
 
 // When Krita makes its list of resources again, for example after an update, it does that before this library is loaded.
 // It does not know the engine yet and leaves out every brush that uses it. The files are still there, so they are added here.
-static void findLostBrushes(KisResourceModel &model)
+void addLostBrushes()
 {
+    KisResourceModel model(ResourceType::PaintOpPresets);
     KisResourceModel all(ResourceType::PaintOpPresets); all.setResourceFilter(KisResourceModel::ShowAllResources);
     QSet<QString> known;
     for (int i = 0; i < all.rowCount(); ++i) known << all.data(all.index(i, 0), Qt::UserRole + KisAbstractResourceModel::Filename).toString();
@@ -202,7 +203,7 @@ static void findLostBrushes(KisResourceModel &model)
         QByteArray data = file.readAll(); file.close();
         QBuffer in(&data); in.open(QIODevice::ReadOnly);
         KisPaintOpPreset preset(name);
-        if (!preset.loadFromDevice(&in, KisGlobalResourcesInterface::instance()) || preset.paintOp().id() != oil::ENGINE.id) continue;
+        if (!preset.loadFromDevice(&in, KisGlobalResourcesInterface::instance()) || !wet::engineNamed(preset.paintOp().id())) continue;
         // Krita does not import over a file that is not in its list, so the file steps aside for a moment.
         const QString aside = file.fileName() + ".aside";
         if (!QFile::rename(file.fileName(), aside)) continue;
@@ -217,8 +218,12 @@ void addOilEngine()
     wet::add(&oil::ENGINE);
     auto *engines = KisPaintOpRegistry::instance();
     if (!engines->contains(oil::ENGINE.id)) engines->add(oil::ENGINE.id, new OilFactory());
+}
+
+void addOilBrush()
+{
+    auto *engines = KisPaintOpRegistry::instance();
     KisResourceModel model(ResourceType::PaintOpPresets);
-    findLostBrushes(model);
     if (!model.resourcesForName(BRUSH).isEmpty()) return;
     KisPaintOpPresetSP p(new KisPaintOpPreset("oil.kpp"));
     auto settings = engines->createSettings(KoID(oil::ENGINE.id), KisGlobalResourcesInterface::instance()); settings->setProperty("paintop", oil::ENGINE.id);

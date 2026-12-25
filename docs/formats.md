@@ -54,6 +54,10 @@ These are the plugin's tools. They are smaller than the MCP tools: the server ch
 
 `soften` is how many pixels the edge fades on each side.
 
+  - `{"kind": "wait", "steps": 100}`, `{"kind": "dry"}` and `{"kind": "tilt", "x": 0, "y": 8}` (degrees) let time pass for watercolour.
+  - A stroke with a watercolour brush can have `wet`, `pigment` and `paint`. A fill can have `preset` and the same fields; then it is a wash.
+  - Watercolour items that follow each other are painted together on a thread of their own. `core_place` answers `{"done": false}` until they are finished.
+
 Replies, always JSON. Every function can give `{"error": "..."}`, and every reply is freed with `core_free`.
 
 | Function | Reply |
@@ -62,6 +66,9 @@ Replies, always JSON. Every function can give `{"error": "..."}`, and every repl
 | `core_place("[7, 8]")` | `{"done": false}`, also with `"busy": true` while the user draws, or `"again": true` when the layer changed and the job is painted again. At the end `{"done": true, "areas": [[x, y, w, h], ...], "snapshots": [12, 13]}`, in the order of the jobs |
 | `core_cancel(7)` | `{"cancelled": 7}` |
 | `core_snapshot(doc, layer, frame, action, id)` | action `keep` gives `{"done": true, "snapshot": 14}`; `restore` puts the pixels back as one step for undo; `drop` frees them |
+| `core_engines()` | adds our oil and watercolour to Krita, with one brush each, and brings back brushes that Krita forgot |
+| `core_store_paint(doc)` | puts the paint behind the pixels (wetness, thickness) into the document, before it is saved |
+| `core_water_dry(doc, layer)` | `{"done": true, "was_wet": true}`. The pixels stay as they are |
 | `core_frame(doc, layer, frame, action)` | action `blank`, `copy` or `remove`; `{"done": true, "frame": 12}` |
 
 Call `core_place` every few milliseconds until it is done: each call also hands the next items to Krita, for at most about 14 ms. All jobs of one call are placed as one step for undo, or none is.
@@ -89,6 +96,8 @@ A section is `{"strokes": [...]}`. Every stroke has:
 - one shape: `points` with optional `straight`, or `path` with `pressure`, or `image`
 - for strokes: `brush` (`name@version`), `size`, `color`, `seed`, `erase`, `curve` (version of the curve rule, now 1)
 - for fills: `fill`, `soften`
+- for watercolour: `wet`, `pigment`, `paint` (when a name was given), and `rules` (version of the watercolour rules, now 1). A wash is a fill with a `brush`
+- between watercolour strokes: `wait`, `dry` or `tilt` alone. They have a number like any stroke
 - for images: `image` (checksum of the original, kept as `krita-mcp/image/<checksum>`), and the settings from `plan.md`
 - also: `prepared` (checksum of the prepared picture), `inside` and `inside_matrix` (the mask the stroke was painted through, and how it moved since), `made` (made by `animate`)
 

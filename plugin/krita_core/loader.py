@@ -37,7 +37,7 @@ from .errors import ToolError
 
 BUILT_FOR = "5.3.5"
 FUNCTIONS = ("core_paint", "core_place", "core_cancel", "core_snapshot", "core_frame",
-             "core_brush", "core_presets", "core_brush_file", "core_look", "core_store_paint", "core_engines")
+             "core_brush", "core_presets", "core_brush_file", "core_look", "core_store_paint", "core_engines", "core_water_dry")
 library = None
 reason = None           # why there is no library
 crashed = False         # the user can turn it on again
@@ -70,7 +70,10 @@ def load(krita_version, guard):
             os.unlink(guard)
             refuse(f"The painting library cannot be loaded: {err}")
             return
-        call("core_engines")                    # our own paint, as brushes of Krita
+        try:
+            call("core_engines")                # our own paint, as brushes of Krita
+        except ToolError as err:                # everything else works without it
+            print("krita-mcp: our own paint is missing:", err)
         mark(guard, "loaded")
 
 

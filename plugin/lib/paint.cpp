@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // core_paint starts painting on a hidden copy of a layer. core_place puts the result in the drawing.
 #include "core.h"
+#include "water_job.h"
 #include "wet_store.h"
 
 #include <QElapsedTimer>
@@ -63,6 +64,9 @@ struct Job {
     QRect only;                // empty: the whole layer. Otherwise only this area changes
     QVector<QSharedPointer<Prepared>> prepared;     // one for each item, null for fills and pictures
     int next = 0;              // the first item that was not handed to Krita yet
+    std::shared_ptr<WaterRun> water; int waterItems = 0;                    // watercolour that is being painted on its own thread
+    wet::Paint paint; bool wet = false;                                     // the wet state behind the pixels of the copy, if the last item was watercolour
+    QMap<QString, std::shared_ptr<std::vector<uint8_t>>> waterMasks;
     // For engines whose paint is more than pixels (wet_store.h). Strokes change the paint; the pixels are made
     // once, before something else paints and at the end.
     const wet::Engine *engine = nullptr;
@@ -129,7 +133,9 @@ KisPaintOpPresetSP presetNamed(const QString &name)
 // The engine of a brush, if it keeps more than pixels.
 const wet::Engine *engineOf(const QJsonObject &item)
 {
-    return item["kind"].toString() == "stroke" ? wet::engineNamed(presetNamed(item["preset"].toString())->paintOp().id()) : nullptr;
+    if (item["kind"].toString() != "stroke") return nullptr;
+    const QString id = presetNamed(item["preset"].toString())->paintOp().id();
+    return id == WATER ? nullptr : wet::engineNamed(id);             // watercolour runs on its own thread, see feedWater
 }
 
 // Dark means paint.
@@ -279,6 +285,51 @@ void paintImage(Job &job, const QJsonObject &o)
     stamp(job, device, o);
 }
 
+// ---- watercolour: strokes and fills with a brush of that engine, and time passing between them
+
+bool isWater(const QJsonObject &o)
+{
+    static QMap<QString, bool> known; const QString kind = o["kind"].toString(), name = o["preset"].toString();
+    if (kind == "wait" || kind == "dry" || kind == "tilt") return true;
+    if ((kind != "stroke" && kind != "fill") || name.isEmpty()) return false;
+    if (!known.contains(name)) known[name] = presetNamed(name)->paintOp().id() == WATER;
+    return known[name];
+}
+
+WaterItem waterItem(Job &job, const QJsonObject &o)
+{
+    WaterItem i; const QString kind = o["kind"].toString();
+    if (kind == "wait") { i.what = WaterItem::Wait; i.steps = qBound(0, o["steps"].toInt(), 5000); }
+    else if (kind == "dry") i.what = WaterItem::Dry;
+    else if (kind == "tilt") { i.what = WaterItem::Tilt; i.x = float(o["x"].toDouble() * .008); i.y = float(o["y"].toDouble() * .008); }       // degrees
+    else { i.stroke = waterStroke(presetNamed(o["preset"].toString())->settings().data(), o); need(!i.stroke.lines.empty() && !i.stroke.lines[0].empty(), "a stroke needs at least one point"); }
+    QString path = o["inside"].toString(); if (path.isEmpty()) path = job.json["inside"].toString();
+    if (path.isEmpty()) return i;
+    auto &mask = job.waterMasks[path];
+    if (!mask) {
+        QImage m = QImage(path).convertToFormat(QImage::Format_Grayscale8); need(!m.isNull() && m.size() == job.hidden->size(), "the mask cannot be read, or has another size"); m.invertPixels();
+        mask = std::make_shared<std::vector<uint8_t>>(size_t(m.width()) * m.height()); for (int y = 0; y < m.height(); ++y) memcpy(mask->data() + size_t(y) * m.width(), m.constScanLine(y), size_t(m.width()));
+    }
+    i.mask = mask; return i;
+}
+
+// Returns true when all watercolour items from `next` on are painted. They are painted together, on another thread.
+bool feedWater(Job &job, const QJsonArray &items)
+{
+    if (!job.water) {
+        if (!job.hidden->isIdle()) return false;
+        std::vector<WaterItem> list; for (int i = job.next; i < items.size() && isWater(items[i].toObject()); ++i) list.push_back(waterItem(job, items[i].toObject()));
+        KisPaintDeviceSP device = job.copy->paintDevice(); job.waterItems = int(list.size());
+        if (!job.wet) job.paint = job.next == 0 && !job.json["clear"].toBool() ? wet::of(device, imageOf(job.doc), QUuid(job.layer), waterEngine(), job.frame)
+                                : device->exactBounds().isEmpty() ? wet::Paint(waterEngine(), job.hidden->size()) : wet::of(device, job.hidden, QUuid(), waterEngine(), -1);       // -1: only from the pixels, dry
+        job.water = std::make_shared<WaterRun>(job.paint, std::move(list)); return false;
+    }
+    if (!job.water->done()) return false;
+    const WaterResult r = job.water->take(); job.water.reset(); job.paint = r.paint; job.wet = true; job.next += job.waterItems;
+    if (!r.area.isEmpty()) job.copy->paintDevice()->convertFromQImage(r.picture, nullptr, r.area.x(), r.area.y());
+    return true;
+}
+
 // Makes the pixels of the paint, on other threads. True when they are up to date.
 bool look(Job &job)
 {
@@ -305,11 +356,13 @@ bool feed(Job &job)
     while (job.prepared.size() < items.size()) {
         if (clock.elapsed() >= 12) return false;
         const QJsonObject o = items[job.prepared.size()].toObject();
-        job.prepared << (o["kind"].toString() == "stroke" ? prepareStroke(job, o) : QSharedPointer<Prepared>());
+        job.prepared << (o["kind"].toString() == "stroke" && !isWater(o) ? prepareStroke(job, o) : QSharedPointer<Prepared>());
     }
     while (job.next < items.size() && clock.elapsed() < 12) {
         const QJsonObject o = items[job.next].toObject();
         const QString kind = o["kind"].toString();
+        if (isWater(o)) { if (!feedWater(job, items)) return false; continue; }
+        job.wet = false;
         if (job.engine) {
             const wet::Engine *mine = engineOf(o);
             if (mine) {
@@ -376,6 +429,7 @@ void start(Job &job)
     }
     job.next = 0;
     job.prepared.clear();
+    job.water.reset(); job.wet = false; job.paint = wet::Paint();
     if (job.copy) wet::detach(job.copy->paintDevice().data());
     job.hidden = new KisImage(nullptr, image->width(), image->height(), image->colorSpace(), "krita-mcp hidden");
     // Krita renders brush marks on several threads, and animated tips take random numbers while they
@@ -391,6 +445,7 @@ void start(Job &job)
         need(!job.engine || one == job.engine, "one call cannot paint with oil and with watercolour. Use two sections");
         job.engine = one;
     }
+    if (job.engine) for (const auto &item : job.json["items"].toArray()) need(!isWater(item.toObject()), "one section cannot have both oil and watercolour. Use two sections");
     if (job.engine) {
         need(job.only.isEmpty(), "this paint cannot be repainted in parts");
         job.live = std::make_shared<wet::Live>();
@@ -478,6 +533,7 @@ CORE_API char *core_place(const char *text)
                 const QRect area = job.only.isEmpty() ? made->extent() | real->extent() : job.only;
                 kept << keep(real);
                 put(made, real, area, step);
+                if (job.wet) wet::remember(real, image, node->uuid(), job.paint, job.frame);
                 if (job.engine) {
                     if (job.foreign) wet::follow(*job.live, made);
                     wet::remember(real, image, node->uuid(), job.live->paint, job.frame);
@@ -547,7 +603,7 @@ CORE_API char *core_look(const char *docId, const char *text)
         for (const QUuid &id : wet::layersWithPaint(image)) {
             KisNodeSP node = KisLayerUtils::findNodeByUuid(image->root(), id); if (!node || !node->paintDevice()) continue;
             KisPaintDeviceSP real = node->paintDevice(); AtFrame at(real, image, 0);
-            const wet::Engine *engine = wet::engineOf(image, id); if (!engine) continue;
+            const wet::Engine *engine = wet::engineOf(image, id); if (!engine || !qstrcmp(engine->id, WATER)) continue;       // watercolour has no light
             wet::Live live; live.paint = wet::of(real, image, id, engine, 0); live.paint.note = note; live.dirty = live.paint.area();
             if (live.dirty.isEmpty()) continue;
             KisPaintDeviceSP made = new KisPaintDevice(*real); wet::show(wet::picture(live), made);
@@ -574,9 +630,12 @@ CORE_API char *core_store_paint(const char *docId)
 
 // Adds our engines and their brushes to Krita.
 void addOilEngine();
+void addOilBrush();
+void addLostBrushes();
+void addWaterBrush();
 CORE_API char *core_engines()
 {
-    return guarded([]() -> QJsonObject { addOilEngine(); return {{"done", true}}; });
+    return guarded([]() -> QJsonObject { addOilEngine(); addWaterEngine(); addLostBrushes(); addOilBrush(); addWaterBrush(); return {{"done", true}}; });
 }
 
 CORE_API char *core_info()
