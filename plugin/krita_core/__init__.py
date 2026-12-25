@@ -6,12 +6,14 @@ except ImportError:            # fast tests import the pure modules without Krit
     Krita = None
 else:
     from . import loader, panel
+    from .awake import keep_awake
     from .listen import Core
 
     class KritaCore(Extension):
         def setup(self):
             panel.core = Core()
             panel.core.start()
+            keep_awake()
             loader.ready()          # the user's brushes can be ours, so they must be there from the start
 
         def createActions(self, window):
