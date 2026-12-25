@@ -162,7 +162,7 @@ void Sweep::sweep(wet::Work &w, int i, int last, float still)
             // Does this bristle touch? Long ones reach first; paint on the brush fills the valleys of the cloth.
             const float full = std::min(1.f, br.load), bare = p.dry > .5f ? 0 : std::exp(-p.h / (1.2f * WEAVE)), relief = bare > .02f ? thread(x, y) / WEAVE * bare : 0;
             const float soft = step(0, .12f * m_short, (i - br.begin * m_short) / W), press = m_line[std::clamp(int(i + 2 * br.lag * step(.3f, 1.2f, S)), 0, known - 1)].p;
-            const float touch = step(-.07f, .11f, 1.25f * press - br.reach * (1.45f - .5f * full) + .22f * relief - .2f + .35f * full - .95f * (1 - full) * (1 - full)) * mixf(step(0, .10f * m_short, toEnd - br.lift * m_short), 1, still);
+            const float touch = step(-.07f, .11f, 1.25f * press - br.reach * (1.45f - .5f * full) + .09f * relief - .12f + .35f * full - .95f * (1 - full) * (1 - full)) * mixf(step(0, .10f * m_short, toEnd - br.lift * m_short), 1, still);
             if (touch <= 0) continue;
             if (b.erase) {
                 p.h *= 1 - .97f * touch; p.dry *= 1 - .97f * touch; if (p.h < .02f && p.dry < .02f) p = Cell{};
