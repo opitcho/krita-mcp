@@ -116,7 +116,8 @@ private:
     quint32 m_seed;
 };
 
-KisPaintOpPresetSP presetNamed(const QString &name)
+// The brush as Krita holds it. Only to read from: a stroke paints with a copy, from presetNamed.
+KisPaintOpPresetSP presetShared(const QString &name)
 {
     static QMap<QString, KisPaintOpPresetSP> cache;
     if (!cache.contains(name)) {
@@ -127,14 +128,19 @@ KisPaintOpPresetSP presetNamed(const QString &name)
         }
     }
     need(cache.value(name), "there is no brush with this name");
-    return cache.value(name)->clone().dynamicCast<KisPaintOpPreset>();
+    return cache.value(name);
+}
+
+KisPaintOpPresetSP presetNamed(const QString &name)
+{
+    return presetShared(name)->clone().dynamicCast<KisPaintOpPreset>();
 }
 
 // The engine of a brush, if it keeps more than pixels.
 const wet::Engine *engineOf(const QJsonObject &item)
 {
     if (item["kind"].toString() != "stroke") return nullptr;
-    const QString id = presetNamed(item["preset"].toString())->paintOp().id();
+    const QString id = presetShared(item["preset"].toString())->paintOp().id();
     return id == WATER ? nullptr : wet::engineNamed(id);             // watercolour runs on its own thread, see feedWater
 }
 
@@ -292,7 +298,7 @@ bool isWater(const QJsonObject &o)
     static QMap<QString, bool> known; const QString kind = o["kind"].toString(), name = o["preset"].toString();
     if (kind == "wait" || kind == "dry" || kind == "tilt") return true;
     if ((kind != "stroke" && kind != "fill") || name.isEmpty()) return false;
-    if (!known.contains(name)) known[name] = presetNamed(name)->paintOp().id() == WATER;
+    if (!known.contains(name)) known[name] = presetShared(name)->paintOp().id() == WATER;
     return known[name];
 }
 
@@ -388,7 +394,7 @@ bool readsOtherLayers(const Job &job)
 {
     for (const auto &item : job.json["items"].toArray()) {
         const QJsonObject o = item.toObject();
-        if (o["kind"].toString() == "stroke" && presetNamed(o["preset"].toString())->settings()->getBool("MergedPaint")) return true;
+        if (o["kind"].toString() == "stroke" && presetShared(o["preset"].toString())->settings()->getBool("MergedPaint")) return true;
     }
     return false;
 }
@@ -487,7 +493,7 @@ CORE_API char *core_paint(const char *text)
         job.layer = job.json["layer"].toString();
         job.frame = job.json["frame"].toInt();
         for (const auto &item : job.json["items"].toArray())
-            if (item.toObject()["kind"].toString() == "stroke") presetNamed(item.toObject()["preset"].toString());
+            if (item.toObject()["kind"].toString() == "stroke") presetShared(item.toObject()["preset"].toString());
         start(job);
         jobs[++lastJob] = job;
         return {{"job", lastJob}};
