@@ -2,7 +2,7 @@
 bench.py [W H] [strokes] [extra layers] [batch]   prints strokes/s, time per phase, processor load and a checksum of the pixels"""
 import glob,hashlib,json,os,socket,subprocess,sys,time
 N=os.environ.get("BENCH_KRITA","s"); assert N not in "ap"
-SRC=os.environ.get("BENCH_LAYERS","/Users/oscar/programming/drawing/Snowball Studies/Composition/Autumn - impressionist/garden FULL/layers/")
+SRC=os.environ.get("BENCH_LAYERS","")      # a folder with stroke lists, "<layer name>.strokes.json"
 def dev(code):
     c=socket.socket(socket.AF_UNIX); c.connect(f"/tmp/krita-core-dev-{N}.sock"); c.sendall(json.dumps(code).encode()+b"\n"); return json.loads(c.makefile().readline())
 class Core:
@@ -44,9 +44,10 @@ def cpu(p):
     t=subprocess.run(["ps","-o","cputime=","-p",str(p)],capture_output=True,text=True).stdout.strip().split(":"); return sum(float(x)*60**i for i,x in enumerate(reversed(t)))
 def strokes(n,W,H):
     """Real strokes at real size: from each layer the first ones that lie in a window of the test page."""
+    if not SRC: raise SystemExit("Set BENCH_LAYERS to the folder with the stroke lists.")
     out=[]
     for f in ("08 city - far roofs","16 lawn - light","21 trees - crown orange"):
-        a=json.load(open(SRC+f+".strokes.json")); xs=sorted(s["points"][0][0] for s in a); ys=sorted(s["points"][0][1] for s in a)
+        a=json.load(open(os.path.join(SRC,f+".strokes.json"))); xs=sorted(s["points"][0][0] for s in a); ys=sorted(s["points"][0][1] for s in a)
         x0=max(0,xs[len(xs)//2]-W/2); y0=max(0,ys[len(ys)//2]-H/2)
         inside=[s for s in a if all(0<=p[0]-x0<W and 0<=p[1]-y0<H for p in s["points"])][:n//3]
         out+=[{**s,"points":[[round(p[0]-x0,2),round(p[1]-y0,2),*p[2:]] for p in s["points"]]} for s in inside]
