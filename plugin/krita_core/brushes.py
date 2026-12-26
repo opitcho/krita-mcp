@@ -26,12 +26,16 @@ def find(doc, name):
     if not isinstance(name, str) or not name:
         raise ToolError("the name of a brush must be text")
     known = _known()
+    if name in _found:
+        return _found[name]
     for one in (name, name.replace(" ", "_"), name.replace("_", " ")):
         if one in known:
+            _found[name] = one
             return one
     versions = [int(one[len(name) + 1:]) for one in known if one.startswith(name + "@") and one[len(name) + 1:].isdigit()]
     if versions:
-        return f"{name}@{max(versions)}"
+        _found[name] = f"{name}@{max(versions)}"
+        return _found[name]
     data = store.read(doc, st.brush_key(name))
     if data is None:
         raise ToolError(f"There is no brush {name}.", nearest(name, known))
@@ -41,6 +45,7 @@ def find(doc, name):
 
 
 _names = None
+_found = {}                 # what find answered, for as long as the list of names is the same
 
 
 def _known():
@@ -54,6 +59,7 @@ def _known():
 def forget_names():
     global _names
     _names = None
+    _found.clear()
 
 
 def keep(doc, name):
