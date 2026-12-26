@@ -347,6 +347,60 @@ class TestPainting:
             assert len(pixels(agent, "a")[1]) > 20
         with_agent(test, 1200, 400)
 
+    def test_a_layer_of_1100_strokes_in_three_calls(self):
+        """As in SKILL.md: only the first call replaces, and undo takes back all three."""
+        many = [{"points": [[10 + n % 380, 10 + n % 280], [20 + n % 380, 14 + n % 280]], "seed": n + 1} for n in range(1100)]
+
+        async def test(agent):
+            await agent("draw", layer="a", strokes=[line(0)], brush={"name": PIXEL, "size": 4})
+            before = pixels(agent, "a")[0]
+            assert "replace only in the first" in await agent.refused("draw", layer="a", strokes=many, replace="all")
+            assert pixels(agent, "a")[0] == before
+            for start, how in ((0, {"replace": "all"}), (500, {}), (1000, {})):
+                await agent("draw", layer="a", strokes=many[start:start + 500], brush={"name": PIXEL, "size": 4}, **how)
+            assert [s["seed"] for s in (await agent("strokes", layer="a"))["strokes"]] == [s["seed"] for s in many]
+            await agent("undo", layer="a", steps=3)
+            assert pixels(agent, "a")[0] == before
+        with_agent(test)
+
+    def test_the_resize_that_the_warning_of_open_gives(self):
+        async def test(agent):
+            await agent("draw", layer="a", strokes=[line(0)], brush={"name": PIXEL, "size": 4})
+            answer = await agent.client.call_tool("open", {"doc": agent.doc, "width": 900, "height": 700})
+            warning = json.loads(answer.content[0].text)["warning"]
+            await agent("krita", calls=json.loads(warning[warning.index("calls=") + 6:-1]))
+            again = json.loads((await agent.client.call_tool("open", {"doc": agent.doc, "width": 900, "height": 700})).content[0].text)
+            assert (again["width"], again["height"]) == (900, 700) and "warning" not in again
+            assert (await agent("strokes", layer="a"))["in_sync"]
+            await agent("draw", layer="a", strokes=[{"points": [[700, 600], [850, 650]]}])
+            assert color(agent, "a", 775, 625)[3] > 0
+        with_agent(test)
+
+    def test_a_brush_named_without_a_size_has_its_own(self):
+        async def test(agent):
+            answer = await agent.client.call_tool("make_brush", {"name": "own size", "base": PLAIN, "settings": {"size": 34}})
+            assert "warning" not in json.loads(answer.content[0].text)
+            await agent("draw", layer="a", strokes=[line(0)], brush={"name": PLAIN, "size": 7})
+            await agent("draw", layer="a", strokes=[line(1), {**line(2), "size": 5}], brush={"name": "own size"})
+            await agent("draw", layer="a", strokes=[line(3)], brush={"color": "#aa0000"})                    # no name: like the last stroke
+            await agent("draw", layer="a", strokes=[{**line(4), "brush": "own size"}, line(5)])
+            await agent("draw", layer="a", strokes=[{**line(6), "brush": "own size"}], brush={"size": 12})
+            sizes = [s["size"] for s in (await agent("strokes", layer="a"))["strokes"]]
+            assert sizes == [7, 34, 5, 5, 34, 5, 12]
+        with_agent(test)
+
+    def test_a_brush_that_paints_almost_nothing_has_a_warning(self):
+        async def test(agent):
+            async def warning(**settings):
+                answer = await agent.client.call_tool("make_brush", {"name": "faint", "base": PIXEL, "settings": {"size": 20, **settings}})
+                return json.loads(answer.content[0].text).get("warning", "")
+            assert await warning() == ""
+            blank = await warning(opacity=0.001)
+            assert all(word in blank for word in ("light", "medium", "firm"))
+            only_light = await warning(opacity_by_pressure="0,0; 0.4,0; 0.5,1; 1,1")
+            assert "light (" in only_light and "firm (" not in only_light
+        with_agent(test)
+
     def test_a_height_tip_from_three_pictures(self):
         """Made and used through the server. The brush is copied into the drawing, which then works without it."""
         (DRAWINGS / "images").mkdir(exist_ok=True)

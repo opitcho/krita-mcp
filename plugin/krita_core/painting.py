@@ -37,10 +37,20 @@ def complete(doc, entries, brush, last, inside, frame):
         if not assets.is_mask_of(paths.picture_file(inside), doc.width(), doc.height()):
             raise ToolError("The mask of inside must have the size of the drawing.")
         mask = assets.keep_file(doc, inside)
+    own = {}                                                        # the size each named brush was made with
+
+    def with_own_size(name):
+        """The base of a stroke whose brush was named without a size."""
+        if name not in own:
+            own[name] = brushes.own_size(brushes.find(doc, name)) or DEFAULTS["size"]
+        return {**base, "size": own[name]}
     done = []
     for number, entry in enumerate(entries):
         try:
-            stroke = _complete_one(doc, {k: entry[k] for k in KEPT if entry.get(k) is not None}, entry, brush, base)
+            named = entry.get("brush") or brush.get("name")
+            sized = entry.get("size") is not None or brush.get("size") is not None
+            stroke = _complete_one(doc, {k: entry[k] for k in KEPT if entry.get(k) is not None}, entry, brush,
+                                   with_own_size(named) if named and not sized and ("points" in entry or "path" in entry) else base)
             stroke.update(frame=frame, painter="krita")
             if st.is_mark(stroke):
                 pass

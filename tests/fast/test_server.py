@@ -207,6 +207,19 @@ def test_save():
     run(test)
 
 
+def test_a_drawing_that_exists_keeps_its_size_and_says_so():
+    async def test(s):
+        got, _ = await s("open", doc="study.kra", width=900, height=700)
+        assert next(iter(got)) == "warning" and "400 x 300" in got["warning"] and "[0, 0, 900, 700]" in got["warning"]
+        assert (got["width"], got["height"]) == (400, 300)
+        for same in (dict(width=400, height=300), {}):
+            assert "warning" not in (await s("open", doc="study.kra", **same))[0]
+        (s.folder / "study.kra").unlink()                       # still open in Krita, but the file is gone
+        assert "warning" in (await s("open", doc="study.kra", width=900, height=700))[0]
+        assert "warning" not in (await s("open", doc="new.kra", width=900, height=700))[0]
+    run(test)
+
+
 def test_brushes():
     async def test(s):
         got, _ = await s("brushes", search="pencil")
@@ -270,7 +283,7 @@ def test_krita():
     ({"strokes": "a line"}, "should be a valid list"),
     ({"stroke": [LINE]}, "Did you mean 'strokes'"),
     ({"strokes": [LINE], "layer": "/"}, "name of a section"),
-    ({"strokes": [LINE] * 501}, "501 strokes"),
+    ({"strokes": [LINE] * 501}, "replace only in the first"),
     ({"strokes": [{"image": "images/laef.png"}]}, "Did you mean 'images/leaf.png'"),
     ({"strokes": [{"image": "../secret.png"}]}, "outside the drawing folder"),
     ({"strokes": [{"image": "images/link.png"}]}, "outside the drawing folder"),
