@@ -15,7 +15,7 @@ draw(doc, layer="lemons", brush={"name": "o) Oil", "size": 60, "color": "#8d8a6a
      strokes=[{"points": [[283.9, 364.2, 0.64], [299.2, 358.6, 0.78], [314.8, 354.0, 0.87], [330.6, 350.2, 0.9], [346.6, 347.3, 0.86]], "size": 21.4, "color": "#e8bb25"}, ...])
 ```
 
-**Settings** at size 30, shown at 50 %, pressure 0.6 unless the picture says otherwise. Pressure decides how many bristles touch: a light stroke splits into lines earlier. The width follows `size` only. At a size of 10 pixels the stroke is a plain line that gets thinner. Tilt does nothing. `opacity` is refused, because the paint is never see-through: lower `load` or press lighter.
+**Settings** at size 30, shown at 50 %, pressure 0.6 unless the picture says otherwise. Pressure decides how many bristles touch: a light stroke splits into lines earlier. The width follows `size` only, unless the stroke has `taper`. At a size of 10 pixels the stroke is a plain line that gets thinner. Tilt does nothing. `opacity` below 1 makes a thin film without ridges. `taper`, `round`, `grain` and `colors` are explained in [SKILL.md](../../SKILL.md#oil-paint).
 
 ![Pressure, size, opacity, tilt, and strokes side by side](o-oil-settings.webp)
 

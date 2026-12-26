@@ -58,12 +58,13 @@ const QMap<QString, QString> OTHER_SETTINGS = {
 // "tip_order" lives in the tip file. "distance" is the length of the "_by_distance" curves.
 const QStringList PLAIN = {"size", "spacing", "angle", "opacity", "flow", "scatter", "relief", "smudge", "color_rate", "blend",
                            "texture_scale", "over_thick", "mix_with", "bristles", "paint_load", "soak", "tip_order", "distance",
-                           "load", "length", "mix", "water", "pigment", "dryness", "paint"};
+                           "load", "length", "mix", "taper", "round", "grain", "water", "pigment", "dryness", "paint"};
 
 // The settings of our own oil paint (oil_op.cpp), with their limits.
 struct OilSetting { const char *plain, *krita; double low, high; };
 const OilSetting OIL_SETTINGS[] = {{"size", "Oil/size", 2, 1000}, {"load", "Oil/load", .1, 2}, {"length", "Oil/length", .5, 100}, {"mix", "Oil/mix", 0, 1},
-                                   {"bristles", "Oil/bristles", 4, 400}, {"relief", "Oil/relief", 0, 2}};
+                                   {"bristles", "Oil/bristles", 4, 400}, {"relief", "Oil/relief", 0, 2},
+                                   {"taper", "Oil/taper", 0, 1}, {"round", "Oil/round", 0, 1}, {"grain", "Oil/grain", 0, 1}, {"opacity", "Oil/opacity", .02, 1}};
 
 const QMap<QString, KisParasite::SelectionMode> TIP_ORDER = {
     {"random", KisParasite::Random}, {"in turn", KisParasite::Incremental},
@@ -340,7 +341,7 @@ QJsonObject describe(const KisPaintOpPresetSP &preset)
                                "Texture/Pattern/MaximumOffsetY", "requiredBrushFile", "requiredBrushFilesList"})
         all.remove(hidden);                                     // Krita's own bookkeeping
     QJsonObject out;
-    if (engine == "oilpaint") { for (const OilSetting &o : OIL_SETTINGS) out[o.plain] = std::round(s->getDouble(o.krita) * 1000) / 1000; return out; }
+    if (engine == "oilpaint") { for (const OilSetting &o : OIL_SETTINGS) out[o.plain] = std::round(s->getDouble(o.krita, QString(o.plain) == "opacity") * 1000) / 1000; return out; }
     if (!dynamic_cast<KisNoSizePaintOpSettings *>(s)) out["size"] = std::round(s->paintOpSize() * 1000) / 1000;
     if (withTip(s) && withTip(s)->brush()) {
         const KisBrushSP tip = withTip(s)->brush();

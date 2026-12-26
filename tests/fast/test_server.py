@@ -473,3 +473,12 @@ def test_log():
         assert all(l["time"] > 1.7e9 and 0 <= l["seconds"] < 10 for l in lines) and lines[1]["args"]["strokes"] == [LINE]
         assert "error" in lines[3] and "error" not in lines[2] and len(file.read_text()) < 2000
     run(test)
+
+
+def test_oil_settings_of_a_stroke_are_checked():
+    from server import checks
+    good = checks.paint({"brush": {"name": "o) Oil", "taper": 0.8}, "load": 1.6, "colors": ["#7A93B5", "ultramarine"]}, "s")
+    assert good["taper"] == 0.8 and good["load"] == 1.6 and good["colors"][0] == "#7a93b5" and len(good["colors"]) == 2
+    for wrong in ({"grain": 2}, {"load": 0}, {"colors": []}, {"colors": "#ffffff"}, {"colors": ["#ffffff"] * 4}):
+        with pytest.raises(ValueError, match=next(iter(wrong))):
+            checks.paint(wrong, "s")

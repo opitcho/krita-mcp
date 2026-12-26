@@ -72,11 +72,27 @@ With the brush `w) Watercolour`, the paint of a section stays wet from one call 
 - The brush drags wet paint along in streaks. Two colours lie side by side instead of turning into their average.
 - Raised paint is shown with soft shading. No white light is added, so a dark painting stays dark. `krita` has `paintLight`, which changes how strong the relief looks, and can add a lamp with a direction and a colour. It applies to the whole drawing and paints nothing again.
 
+**One brush, many strokes**
+
+Every stroke can have its own `load`, `length`, `mix`, `relief`, `bristles`, `taper`, `round`, `grain`, `colors` and `opacity`. In `brush` they count for the whole call. A brush for each variant is not needed.
+
+```python
+draw(doc, layer="grass", brush={"name": "o) Oil", "size": 40, "color": "#7d6f2a", "taper": 0.8, "round": 1},
+     strokes=[{"points": [[100, 300, 0.2], [180, 285, 0.9], [420, 260, 0.05]], "color": "#f2e6b8", "load": 1.6, "relief": 1.6},   # a thick light, pointed at the end
+              {"points": [[100, 360, 0.6], [420, 340, 0.5]], "color": "#a8b070", "grain": 1, "load": 0.7},                           # rubbed over the threads
+              {"points": [[100, 420, 0.7], [420, 400, 0.7]], "color": "#5b4a63", "opacity": 0.4},                                    # a thin film
+              {"points": [[100, 480, 0.8], [420, 460, 0.6]], "color": "#ead9a0", "colors": ["#7a93b5", "#b0492f"]}])                 # three colours in one pull
+```
+
+- Without `taper` and `round`, a stroke starts with a straight edge at its full width, like a flat brush pressed down.
+- Paint runs out, drags and tapers only along a path. A stroke should be at least two or three brush widths long; a single point is a dab.
+- Strokes with `opacity` below 1 have no ridges.
+
 **What it does not do**
 
 - There are no real swirls: paint does not flow by itself. Folds and lumps are placed by rule, not by a simulation of the liquid.
 - Paint never dries by itself. Another layer lies on top without mixing. Paint from other brushes, images and changes made with other tools count as dry and flat.
-- `opacity` below 1 is refused. One section cannot have both oil and watercolour.
+- One section cannot have both oil and watercolour.
 - Only the first frame of an animation remembers its wet paint. In other frames each call starts on dry paint.
 
 ## Working with others

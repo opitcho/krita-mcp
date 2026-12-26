@@ -60,8 +60,56 @@ def test_many_calls_are_one_painting_and_every_way_back_works():
         # and back again
         await agent("undo", layer="many")
         assert same(agent, "many") == whole and (await agent("strokes", layer="many"))["in_sync"]
-        assert "no opacity" in await agent.refused("draw", layer="many", brush={**brush, "opacity": .4}, strokes=lot[:1])
         assert same(agent, "many") == whole
+    with_agent(test)
+
+
+def wide(agent, layer, x):
+    """How many pixels of this column have paint."""
+    return in_krita(FIND.format(path=str(DRAWINGS / agent.doc)) + f"""
+b = bytes(nodes.find(doc, {layer!r}).pixelData({x}, 0, 1, doc.height()))
+result = sum(v > 128 for v in b[3::4])""")
+
+
+def color_at(agent, layer, x, y):
+    return in_krita(FIND.format(path=str(DRAWINGS / agent.doc)) + f"result = list(bytes(nodes.find(doc, {layer!r}).pixelData({x}, {y}, 1, 1)))")
+
+
+def test_every_stroke_can_change_the_brush():
+    line = {"points": [[100, 300, .1], [500, 300, 1], [900, 300, .1]], "seed": 4}
+    level = {"points": [[100, 300, .8], [900, 300, .8]], "seed": 4}
+
+    async def test(agent):
+        brush = {"name": OIL, "size": 60, "color": "#e9dcc0", "length": 60}
+        await agent("draw", layer="taper", brush={**brush, "taper": 1, "round": 1}, strokes=[line])
+        middle, ends = wide(agent, "taper", 500), [wide(agent, "taper", x) for x in (160, 850)]
+        assert middle > 45 and max(ends) < .5 * middle
+        await agent("draw", layer="square", brush=brush, strokes=[level])
+        await agent("draw", layer="round", brush=brush, strokes=[{**level, "round": 1}])
+        assert wide(agent, "round", 106) < .75 * wide(agent, "square", 106) and wide(agent, "round", 500) > 45
+        # a thin film covers a part, and shows what is below it
+        await agent("draw", layer="film", brush={**brush, "opacity": .4}, strokes=[level])
+        assert 60 < color_at(agent, "film", 500, 300)[3] < 150
+        await agent("draw", layer="over", brush={**brush, "color": "#101010"}, strokes=[level])
+        await agent("draw", layer="over", strokes=[{**level, "color": "#ffffff", "opacity": .5}])
+        assert 60 < color_at(agent, "over", 500, 300)[1] < 200
+        # the canvas leaves gaps
+        await agent("draw", layer="grain", brush={**brush, "grain": 1}, strokes=[{**level, "points": [[100, 300, .5], [900, 300, .5]]}])
+        assert sum(wide(agent, "grain", x) for x in range(300, 700, 20)) < .8 * sum(wide(agent, "square", x) for x in range(300, 700, 20))
+        # several colours, and settings that come back with the strokes and survive a correction
+        await agent("draw", layer="colors", brush={**brush, "color": "#ff0000"}, strokes=[{**level, "colors": ["#0000ff"]}, {**level, "points": [[100, 500, .8], [900, 500, .8]]}])
+        seen = [color_at(agent, "colors", 500, y) for y in range(275, 326, 3)]
+        assert any(p[0] > 2 * p[2] for p in seen) and any(p[2] > 2 * p[0] for p in seen)
+        stored = (await agent("strokes", layer="colors"))["strokes"]
+        assert stored[0]["colors"] == ["#0000ff"] and "colors" not in stored[1] and stored[0]["length"] == 60
+        before = same(agent, "colors")
+        await agent("draw", layer="colors", replace=[1], strokes=[{k: v for k, v in stored[1].items() if k != "n"}])
+        assert same(agent, "colors") == before
+        pencil = "c) Pencil-3 Large 4B"
+        assert "only for an oil brush" in await agent.refused("draw", layer="x", brush={"name": pencil, "taper": 1}, strokes=[line])
+        await agent("draw", layer="x", strokes=[{"copy": "colors", "strokes": [0], "brush": pencil}])
+        made = await tool(agent, "make_brush", name="filbert", base=OIL, settings={"taper": .8, "round": 1, "grain": .2, "opacity": .9})
+        assert set(made["changed"]) == {"taper", "round", "grain", "opacity"}
     with_agent(test)
 
 

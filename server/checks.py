@@ -13,7 +13,8 @@ from . import pictures as pic
 
 MOST_STROKES, MOST_POINTS, FAR, MOST_FRAME = 500, 2000, 100_000, 100_000
 PICTURES = (".png", ".jpg", ".jpeg", ".webp")
-PAINT = ("brush", "color", "size", "opacity", "erase", "wet", "pigment", "seed")
+OIL = {"load": (0.1, 2), "length": (0.5, 100), "mix": (0, 1), "relief": (0, 2), "bristles": (4, 400), "taper": (0, 1), "round": (0, 1), "grain": (0, 1)}
+PAINT = ("brush", "color", "size", "opacity", "erase", "wet", "pigment", *OIL, "colors", "seed")
 PLACE = ("at", "width", "height", "turn", "mirror")
 KINDS = {                    # what each kind of entry in `strokes` can have
     "copy": ("copy", "strokes", "move", "scale", "turn", "mirror", *PAINT),
@@ -137,6 +138,13 @@ def paint(entry, where):
     for key, high in (("wet", 5), ("pigment", 4)):
         if entry.get(key) is not None:
             out[key] = in_range(entry[key], 0, high, f"{where} {key}")
+    for key, limits in OIL.items():
+        if entry.get(key) is not None:
+            out[key] = in_range(entry[key], *limits, f"{where} {key}")
+    if entry.get("colors") is not None:
+        more = entry["colors"]
+        need(isinstance(more, list) and 1 <= len(more) <= 3, f'{where} colors must be 1 to 3 colours beside color, such as ["#7a93b5", "#b0492f"]')
+        out["colors"] = [color(one, "color")["color"] for one in more]
     if entry.get("erase") is not None:
         need(isinstance(entry["erase"], bool), f"{where} erase must be true or false")
         out["erase"] = entry["erase"]

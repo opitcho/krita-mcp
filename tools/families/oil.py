@@ -49,7 +49,7 @@ BRUSHES = {
     "o) Oil": dict(
         how=dict(s=60), sheet=30,
         what="A thick stroke with bristle marks, raised edges and a ragged end. Its paint runs out along the stroke.",
-        sets="Pressure decides how many bristles touch: a light stroke splits into lines earlier. The width follows `size` only. At a size of 10 pixels the stroke is a plain line that gets thinner. Tilt does nothing. `opacity` is refused, because the paint is never see-through: lower `load` or press lighter.",
+        sets="Pressure decides how many bristles touch: a light stroke splits into lines earlier. The width follows `size` only, unless the stroke has `taper`. At a size of 10 pixels the stroke is a plain line that gets thinner. Tilt does nothing. `opacity` below 1 makes a thin film without ridges. `taper`, `round`, `grain` and `colors` are explained in [SKILL.md](../../SKILL.md#oil-paint).",
         mix="Paint that is still wet is dragged along in streaks, and the two colours stay side by side. More layers of one colour get thicker, not darker. Paint that other brushes left counts as dry.",
-        good="thick paint, visible strokes, wet colours next to each other", weak="no see-through layers, no swirls, no fine lines"),
+        good="thick paint, visible strokes, wet colours next to each other", weak="no swirls, no fine lines"),
 }

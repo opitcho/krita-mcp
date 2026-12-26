@@ -56,6 +56,7 @@ These are the plugin's tools. They are smaller than the MCP tools: the server ch
 
   - `{"kind": "wait", "steps": 100}`, `{"kind": "dry"}` and `{"kind": "tilt", "x": 0, "y": 8}` (degrees) let time pass for watercolour.
   - A stroke with a watercolour brush can have `wet`, `pigment` and `paint`. A fill can have `preset` and the same fields; then it is a wash.
+  - A stroke with an oil brush can have `oil`: `{"load", "length", "mix", "relief", "bristles", "taper", "round", "grain", "colors"}`, all optional. They replace the settings of the brush for this stroke. Its `opacity` is the strength of a thin film.
   - Watercolour items that follow each other are painted together on a thread of their own. `core_place` answers `{"done": false}` until they are finished.
 
 Replies, always JSON. Every function can give `{"error": "..."}`, and every reply is freed with `core_free`.
@@ -97,6 +98,7 @@ A section is `{"strokes": [...]}`. Every stroke has:
 - for strokes: `brush` (`name@version`), `size`, `color`, `seed`, `erase`, `curve` (version of the curve rule, now 1)
 - for fills: `fill`, `soften`
 - for watercolour: `wet`, `pigment`, `paint` (when a name was given), and `rules` (version of the watercolour rules, now 1). A wash is a fill with a `brush`
+- for oil, only where given: `load`, `length`, `mix`, `relief`, `bristles`, `taper`, `round`, `grain` and `colors` (1 to 3 colours beside `color`)
 - between watercolour strokes: `wait`, `dry` or `tilt` alone. They have a number like any stroke
 - for images: `image` (checksum of the original, kept as `krita-mcp/image/<checksum>`), and the settings from `plan.md`
 - also: `prepared` (checksum of the prepared picture), `inside` and `inside_matrix` (the mask the stroke was painted through, and how it moved since), `made` (made by `animate`)

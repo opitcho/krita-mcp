@@ -142,6 +142,11 @@ class Tools:
             {"wait": 100} lets the water run (a wash is half dry after about 150), {"tilt": [0, 8]} leans the paper so that paint runs
             down. "wet" is the water in the brush (0.1 dry brush, 1.2 usual, 3 a puddle), "pigment" the paint in it (0 clear water,
             0.8 usual). color is any colour, or a paint such as "ultramarine". A "fill" with this brush is a wash. erase lifts paint.
+          Oil, brush "o) Oil": thick paint that stays wet. The call's brush, or any stroke, can also have "taper" (0 to 1: light pressure
+            makes the stroke narrower), "round" (0 to 1: round ends instead of square ones), "load" (0.1 to 2, 0.35 is a dry brush), "length"
+            (brush widths until the paint runs out), "mix" (0 to 1: takes wet paint along), "relief" (0 to 2: thickness), "bristles",
+            "grain" (0 to 1: catches only on the threads of the canvas) and "colors": up to 3 more colours in the same stroke, as
+            streaks. opacity below 1 is a thin film. A natural stroke: taper 0.8, round 1, pressure that rises and falls.
         replace: numbers of strokes to replace, such as [1], or "all". With strokes=[], they are only removed.
         inside: paint only inside a shape: points, the name of another layer, or a picture where dark means paint.
         frame: the animation frame.
@@ -192,6 +197,10 @@ class Tools:
         x, y, w, h = g.join([st.bounds(s) for s in shapes])
         matrix = g.change((x + w / 2, y + h / 2), entry.get("move"), entry.get("scale"), entry.get("turn"), entry.get("mirror"))
         other = checks.paint(entry, where)
+        if "brush" in other:                            # the settings of an oil stroke belong to its brush
+            found = [{k: v for k, v in s.items() if k not in (*checks.OIL, "colors")} for s in found]
+        elif "color" in other:
+            found = [{k: v for k, v in s.items() if k != "colors"} for s in found]
         # without its seed, a copy gets a grain of its own
         plain = [{k: v for k, v in s.items() if k not in (*checks.STORED, "seed")} for s in found]
         return [st.moved(s, matrix) if st.is_mark(s) else {**st.moved(s, matrix), **({k: v for k, v in other.items() if k == "opacity"} if "image" in s or "fill" in s else other)} for s in plain]
