@@ -466,6 +466,14 @@ void start(Job &job)
     if (readsOtherLayers(job))
         job.hidden->addNode(new KisPaintLayer(job.hidden, "below", OPACITY_OPAQUE_U8, everythingBelow(image, nodeOf(image, job.layer))));
     job.hidden->addNode(job.copy);
+    // Krita mixes the layers of the hidden image again after every dab, and nobody looks at that picture: the copy is
+    // its only layer, and the pixel engine reads nothing but the layer. Other engines can look at the whole picture.
+    bool onlyPixelEngine = job.hidden->root()->childCount() == 1;
+    for (const auto &item : job.json["items"].toArray()) {
+        const QJsonObject o = item.toObject();
+        if (isWater(o) || (o["kind"].toString() == "stroke" && presetShared(o["preset"].toString())->paintOp().id() != "paintbrush")) onlyPixelEngine = false;
+    }
+    if (onlyPixelEngine) job.hidden->disableDirtyRequests();
     job.engine = nullptr; job.live.reset(); job.looking.reset(); job.behind = job.foreign = false;
     for (const auto &item : job.json["items"].toArray()) {
         const wet::Engine *one = engineOf(item.toObject()); if (!one) continue;
