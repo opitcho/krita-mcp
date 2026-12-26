@@ -155,20 +155,36 @@ class Tools:
         if "brush" in whole_call:
             whole_call["name"] = whole_call.pop("brush")
         with tempfile.TemporaryDirectory(prefix="krita-mcp-") as temp:
-            ready, left_out = [], set()
+            ready, left_out, plain = [], set(), []
+
+            async def check_plain():
+                """Strokes in a row are checked together in one thread: long lists must not hold up other calls,
+                and a thread for each stroke took three times as long as the checks."""
+                if plain:
+                    batch = plain[:]
+                    plain.clear()
+                    ready.extend(await asyncio.to_thread(lambda: [checks.stroke(entry, where) for entry, where in batch]))
+
             for i, entry in enumerate(strokes):
                 where = f"strokes[{i}]"
-                kind = checks.kind(entry, where)
+                try:
+                    kind = checks.kind(entry, where)
+                except ValueError:
+                    await check_plain()             # a mistake in an earlier stroke is reported first
+                    raise
+                if kind not in ("copy", "image", "wait", "dry", "tilt", "svg"):
+                    plain.append((entry, where))
+                    continue
+                await check_plain()
                 if kind == "copy":
                     ready += await self.copied(full, entry, frame, where)
                 elif kind == "image":
                     ready.append(await self.image(full, entry, where, os.path.join(temp, f"image-{i}.png")))
                 elif kind in ("wait", "dry", "tilt"):
                     ready.append(checks.mark(entry, where))
-                elif kind == "svg":
-                    ready += await self.svg(full, entry, "color" in whole_call, where, left_out)
                 else:
-                    ready.append(await asyncio.to_thread(checks.stroke, entry, where))    # long lists must not hold up other calls
+                    ready += await self.svg(full, entry, "color" in whole_call, where, left_out)
+            await check_plain()
             need(len(ready) <= checks.MOST_STROKES, f"this call has {len(ready)} strokes. The most is {checks.MOST_STROKES}. Split it into several calls")
             if inside is not None:
                 inside = await self.inside(full, inside, os.path.join(temp, "inside.png"))
