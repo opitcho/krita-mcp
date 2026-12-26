@@ -156,7 +156,7 @@ class Jobs:
                     self.end(request, {"ok": result})
                     return
             end = self.clock() + SLICE
-            while (state := next(request.work)) is None and self.clock() < end:
+            while (state := next(request.work)) is None and self.clock() < end and not request.reply:
                 pass
             if state in STATES:
                 request.state = state

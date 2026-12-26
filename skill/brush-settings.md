@@ -13,6 +13,7 @@
 | `scatter` | how far stamps land beside the line | `ScatterValue` | pixel, smudge |
 | `blend` | the blend mode with the paint below | `CompositeOp` | all |
 | `texture_scale` | the size of the paper texture | `Texture/Pattern/Scale` | pixel, smudge |
+| `texture_strength` | how much the texture counts, 0 to 1. In pencils such as `c) Pencil-3 Large 4B`, less strength also takes paint away: see [Light strokes that vanish](make-a-brush.md#light-strokes-that-vanish) | `Texture/Strength/Value` | pixel, smudge |
 | `tip_order` | how the next of several tips is chosen | in the tip file | pixel, smudge |
 | `relief` | how strongly the light and dark parts of the tip show as ridges and furrows | pixel: lightness strength; smudge: `PaintThickness` | pixel, smudge |
 | `over_thick` | what thick paint does to ridges that are there: `add` or `replace` | `PaintThicknessThicknessMode` | smudge |
@@ -29,8 +30,11 @@
 | `load` | how much paint is on the brush: 1 is normal, 0.3 is a dry brush | `Oil/load` | oil |
 | `length` | after how many brush widths the paint runs out | `Oil/length` | oil |
 | `mix` | how much wet paint is dragged along: 0 none, 1 most | `Oil/mix` | oil |
+| `taper` | how much the width follows the pressure: 0 not at all, 1 fully | `Oil/taper` | oil |
+| `round` | the shape of the start and end: 0 a straight edge, 1 half a circle | `Oil/round` | oil |
+| `grain` | the paint catches on the threads of the canvas, also over other paint. More pressure and more `load` fill it | `Oil/grain` | oil |
 
-For `o) Oil`, `bristles` is the number of tufts across the brush (4 to 400, normal is 40). `relief` is how thick the paint gets (0 to 2). The oil engine has no other settings, and none of them can follow pressure or speed.
+For `o) Oil`, `bristles` is the number of tufts across the brush (4 to 400, normal is 40). `relief` is how thick the paint gets (0 to 2). `opacity` below 1 makes a thin film. The oil engine has no other settings and no `_by_` curves. All of these can also be given to a single stroke in `draw`, and `colors` only there.
 
 **To be checked:** the final list of plain names is fixed when `make_brush` is built. A small picture for each setting is still missing.
 

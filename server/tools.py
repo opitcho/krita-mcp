@@ -46,6 +46,7 @@ class Tools:
         open(doc="study.kra", width=2400, height=1600)
         File names start from the drawing folder. A picture (PNG, JPEG, WebP) can be opened to start a drawing from it.
         Returns the size, the frame rate, and every layer with its name, area [x, y, width, height] and number of strokes.
+        A drawing that exists keeps its size. If you gave another one, the answer starts with a warning.
         Use the returned `doc` in all other calls. Opening a drawing that is already open does no harm."""
         if doc is None:
             need(width is None and height is None, "to create a drawing, also give doc, such as \"study.kra\"")
@@ -62,10 +63,12 @@ class Tools:
             need(there or path.lower().endswith(".kra"), "a new drawing must end in .kra")
         answer = await self.krita("open", path=path, width=width, height=height, fps=checks.whole(fps, 1, 120, "fps"))
         self.use(self.folder.full(answer["doc"], [""], must_exist=False))
-        note = {}
-        if there and width is not None and [width, height] != [answer["width"], answer["height"]]:
-            note = {"note": f"This drawing already existed, so it was opened and keeps its own size of {answer['width']} x {answer['height']}."}
-        return {**self.named(answer), **note}
+        warning = {}
+        if width is not None and [width, height] != [answer["width"], answer["height"]]:
+            warning = {"warning": f"This drawing already existed. It keeps its size of {answer['width']} x {answer['height']} and was not made "
+                       f"{width} x {height}. To change the canvas: krita(doc, calls=[{{\"on\": \"doc\", \"do\": \"resizeImage\", "
+                       f"\"args\": [0, 0, {width}, {height}]}}])"}
+        return {**warning, **self.named(answer)}            # first, because the list of layers can be long
 
     async def save(self, doc: str, path: str | None = None, frames: list[int] | None = None,
                    layers: list[str] | None = None, area: list[float] | None = None, close: bool = False):
@@ -124,7 +127,8 @@ class Tools:
 
         layer: the name of this group of strokes. "left/edge" is the layer edge in the folder left. Missing ones are created.
         brush: {"name", "size", "color", "opacity" (0 to 1), "erase"}. Find names with `brushes`. Without it, the last brush
-          used on this layer is used again. Any stroke can have its own brush, size, color, opacity or erase.
+          used on this layer is used again. A brush named without a size has the size it was
+          made with. Any stroke can have its own brush, size, color, opacity or erase.
         strokes: each entry is one of these. Positions are document pixels, with [0, 0] at the top left.
           {"points": [[x, y, pressure, tilt_x, tilt_y, milliseconds], ...]}: a smooth line through the points. Only x and y are
             required; pressure is 0 to 1 (1 if left out). The same point twice makes a sharp corner. "straight": true for straight lines.
@@ -142,10 +146,15 @@ class Tools:
             {"wait": 100} lets the water run (a wash is half dry after about 150), {"tilt": [0, 8]} leans the paper so that paint runs
             down. "wet" is the water in the brush (0.1 dry brush, 1.2 usual, 3 a puddle), "pigment" the paint in it (0 clear water,
             0.8 usual). color is any colour, or a paint such as "ultramarine". A "fill" with this brush is a wash. erase lifts paint.
+          Oil, brush "o) Oil": thick paint that stays wet. The call's brush, or any stroke, can also have "taper" (0 to 1: light pressure
+            makes the stroke narrower), "round" (0 to 1: round ends instead of square ones), "load" (0.1 to 2, 0.35 is a dry brush), "length"
+            (brush widths until the paint runs out), "mix" (0 to 1: takes wet paint along), "relief" (0 to 2: thickness), "bristles",
+            "grain" (0 to 1: catches only on the threads of the canvas) and "colors": up to 3 more colours in the same stroke, as
+            streaks. opacity below 1 is a thin film. A natural stroke: taper 0.8, round 1, pressure that rises and falls.
         replace: numbers of strokes to replace, such as [1], or "all". With strokes=[], they are only removed.
         inside: paint only inside a shape: points, the name of another layer, or a picture where dark means paint.
         frame: the animation frame.
-        At most 500 strokes per call. Returns the numbers of the new strokes, which never change, and the changed area."""
+        At most 500 strokes per call. For more, make several calls on the same layer, with replace only in the first. Returns the numbers of the new strokes, which never change, and the changed area."""
         full, layer = self.doc(doc), checks.layer(layer)
         need(strokes or replace, "strokes is empty. Only together with replace, to remove strokes, can it be empty")
         if isinstance(replace, list):
@@ -185,7 +194,8 @@ class Tools:
                 else:
                     ready += await self.svg(full, entry, "color" in whole_call, where, left_out)
             await check_plain()
-            need(len(ready) <= checks.MOST_STROKES, f"this call has {len(ready)} strokes. The most is {checks.MOST_STROKES}. Split it into several calls")
+            need(len(ready) <= checks.MOST_STROKES, f"this call has {len(ready)} strokes. The most is {checks.MOST_STROKES}. Split it into several calls on "
+                 "the same layer, with replace only in the first one: the later calls add to it")
             if inside is not None:
                 inside = await self.inside(full, inside, os.path.join(temp, "inside.png"))
             answer = await self.krita("draw", doc=full, layer=layer, strokes=ready, brush=whole_call or None, replace=replace,
@@ -208,6 +218,10 @@ class Tools:
         x, y, w, h = g.join([st.bounds(s) for s in shapes])
         matrix = g.change((x + w / 2, y + h / 2), entry.get("move"), entry.get("scale"), entry.get("turn"), entry.get("mirror"))
         other = checks.paint(entry, where)
+        if "brush" in other:                            # the settings of an oil stroke belong to its brush
+            found = [{k: v for k, v in s.items() if k not in (*checks.OIL, "colors")} for s in found]
+        elif "color" in other:
+            found = [{k: v for k, v in s.items() if k != "colors"} for s in found]
         # without its seed, a copy gets a grain of its own
         plain = [{k: v for k, v in s.items() if k not in (*checks.STORED, "seed")} for s in found]
         return [st.moved(s, matrix) if st.is_mark(s) else {**st.moved(s, matrix), **({k: v for k, v in other.items() if k == "opacity"} if "image" in s or "fill" in s else other)} for s in plain]
@@ -458,11 +472,12 @@ class Tools:
         tip: the shape that is stamped along the stroke, one picture or several versions of the same mark. It needs tip_is:
           "ink": dark parts paint and white does not. "height": for thick paint; black does not paint, and white is the highest ridge.
         texture: the paper or grain that shows through; dark means paint. Its edges are blended so that it repeats without a seam.
-        settings: such as size, spacing, opacity, scatter, blend, texture_scale, tip_order (random, in turn, pressure, direction),
+        settings: such as size, spacing, opacity, scatter, blend, texture_scale, texture_strength, tip_order (random, in turn, pressure, direction),
           relief, over_thick (add, replace), bristles, paint_load, soak, mix_with. A setting can follow the stroke, as in
           size_by_pressure, opacity_by_distance, angle_by_direction, size_by_random, with a curve "input,output; input,output"
           from 0 to 1. All others keep Krita's own names, which brushes(name=...) lists.
-        Returns a test sheet, the settings that differ from the base, and the settings that have no effect."""
+        Returns a test sheet, the settings that differ from the base, the settings that have no effect,
+          and a warning if a test stroke left almost nothing."""
         need(name.strip(), "the new brush needs a name")
         need(base.strip(), "base must be the name of an existing brush")
         tips = [tip] if isinstance(tip, str) else tip

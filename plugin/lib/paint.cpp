@@ -187,8 +187,16 @@ QSharedPointer<Prepared> prepareStroke(Job &job, const QJsonObject &s)
     KisPaintOpPresetSP preset = withTip->clone().dynamicCast<KisPaintOpPreset>();
     preset->settings()->setPaintOpSize(s["size"].toDouble());
     // Like Krita's slider, this goes into the brush as well: some brushes only look there.
-    need(!wet::engineNamed(preset->paintOp().id()) || s["opacity"].toDouble(1) >= 1, "this paint has no opacity, because it has a thickness. Use a brush with less load or more length for thinner paint, or lower the opacity of the layer");
-    const double opacity = s["opacity"].toDouble(1) * preset->settings()->paintOpOpacity();
+    const bool oil = preset->paintOp().id() == "oilpaint";
+    if (oil) {                                           // a stroke can change the brush for itself, and its opacity is a thinner film
+        const QJsonObject own = s["oil"].toObject(); auto settings = preset->settings();
+        for (auto i = own.begin(); i != own.end(); ++i) {
+            QStringList colors; for (const auto &c : i.value().toArray()) colors << c.toString();
+            settings->setProperty("Oil/" + i.key(), i.value().isArray() ? QVariant(colors.join(',')) : i.value().toVariant());
+        }
+        settings->setProperty("Oil/opacity", settings->getDouble("Oil/opacity", 1) * s["opacity"].toDouble(1));
+    }
+    const double opacity = oil ? 1 : s["opacity"].toDouble(1) * preset->settings()->paintOpOpacity();
     preset->settings()->setPaintOpOpacity(opacity);
 
     const KoColorSpace *cs = job.hidden->colorSpace();

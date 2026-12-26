@@ -9,10 +9,13 @@ from .common import strokes as st
 from .errors import ToolError
 
 KEPT = ("points straight path pressure tilt time fill soften opacity size color erase seed brush image prepared pixels matrix "
-        "blend crop clear mask corners adjust inside inside_matrix wet pigment paint wait dry").split()
+        "blend crop clear mask corners adjust inside inside_matrix wet pigment paint wait dry "
+        "load length mix relief bristles taper round grain colors").split()
 RULES = 1                   # the version of the rules of the water, as in plugin/lib/water.h
-SETTINGS = ("name", "size", "color", "opacity", "erase", "wet", "pigment", "paint")
+SETTINGS = ("name", "size", "color", "opacity", "erase", "wet", "pigment", "paint",
+            "load", "length", "mix", "relief", "bristles", "taper", "round", "grain", "colors")
 WATER = ("wet", "pigment", "paint")          # only watercolour brushes have these
+OIL = SETTINGS[8:]                           # only oil brushes have these: they change the brush for one stroke
 DEFAULTS = {"size": 10, "color": "#000000", "opacity": 1, "erase": False}
 
 
@@ -37,10 +40,20 @@ def complete(doc, entries, brush, last, inside, frame):
         if not assets.is_mask_of(paths.picture_file(inside), doc.width(), doc.height()):
             raise ToolError("The mask of inside must have the size of the drawing.")
         mask = assets.keep_file(doc, inside)
+    own = {}                                                        # the size each named brush was made with
+
+    def with_own_size(name):
+        """The base of a stroke whose brush was named without a size."""
+        if name not in own:
+            own[name] = brushes.own_size(brushes.find(doc, name)) or DEFAULTS["size"]
+        return {**base, "size": own[name]}
     done = []
     for number, entry in enumerate(entries):
         try:
-            stroke = _complete_one(doc, {k: entry[k] for k in KEPT if entry.get(k) is not None}, entry, brush, base)
+            named = entry.get("brush") or brush.get("name")
+            sized = entry.get("size") is not None or brush.get("size") is not None
+            stroke = _complete_one(doc, {k: entry[k] for k in KEPT if entry.get(k) is not None}, entry, brush,
+                                   with_own_size(named) if named and not sized and ("points" in entry or "path" in entry) else base)
             stroke.update(frame=frame, painter="krita")
             if st.is_mark(stroke):
                 pass
@@ -69,12 +82,15 @@ def _complete_one(doc, stroke, entry, brush, base):
         elif not assets.has(doc, stroke.get("prepared")):
             raise ToolError("this picture is not stored in this drawing. Give its file name")
         return {"opacity": 1, "blend": "normal", **stroke}
+    if "color" in stroke and "colors" not in stroke:
+        base = {k: v for k, v in base.items() if k != "colors"}
     named = stroke.get("brush") or base.get("name")
     water = {k: base[k] for k in WATER if k in base}
     if "fill" in stroke:
         if not named or not brushes.is_water(brushes.find(doc, named)):
-            return {"opacity": brush.get("opacity") or 1, "soften": 0, **{k: v for k, v in stroke.items() if k not in (*WATER, "brush", "size", "color", "erase")}}
+            return {"opacity": brush.get("opacity") or 1, "soften": 0, **{k: v for k, v in stroke.items() if k not in (*WATER, *OIL, "brush", "size", "color", "erase")}}
         water.pop("paint", None)                                    # the colour of a wash is its fill
+        stroke = {k: v for k, v in stroke.items() if k not in OIL}
         stroke = {"opacity": base["opacity"], "size": base["size"], "seed": random.randrange(1, 2 ** 31), "soften": 0, **water, **stroke}
         stroke["brush"], stroke["color"], stroke["rules"] = brushes.find(doc, named), stroke["fill"], RULES
         brushes.keep(doc, stroke["brush"])
@@ -89,6 +105,12 @@ def _complete_one(doc, stroke, entry, brush, base):
         raise ToolError('wet and pigment work only with a watercolour brush, such as "w) Watercolour"')
     else:
         stroke.pop("paint", None)
+    if brushes.engine_of(stroke["brush"]) == "oilpaint":
+        stroke = {**{k: base[k] for k in OIL if k in base}, **stroke}
+    else:
+        wrong = [k for k in OIL if k in entry or ("brush" not in entry and k in brush)]
+        if wrong:
+            raise ToolError(f'{" and ".join(wrong)}: only for an oil brush, such as "o) Oil". For other brushes, make one with make_brush')
     brushes.keep(doc, stroke["brush"])
     if not 0 < stroke["size"] <= 10000 or not 0 <= stroke["opacity"] <= 1:
         raise ToolError("size must be above 0, and opacity from 0 to 1")
@@ -120,7 +142,8 @@ def _item(doc, stroke):
                 **({"preset": brushes.find(doc, stroke["brush"]), "seed": stroke["seed"], **water} if "brush" in stroke else {})} if contours else None
     pens = [[round(x, 3), round(y, 3), round(p, 4), round(tx, 2), round(ty, 2), round(ms, 1)] for x, y, p, tx, ty, ms in st.pens(stroke)]
     return {**item, "kind": "stroke", "preset": brushes.find(doc, stroke["brush"]), "size": stroke["size"], "color": stroke["color"],
-            "erase": stroke["erase"], "seed": stroke["seed"], "pens": pens, **water}
+            "erase": stroke["erase"], "seed": stroke["seed"], "pens": pens, **water,
+            **({"oil": oil} if (oil := {k: stroke[k] for k in OIL if k in stroke}) else {})}
 
 
 def job(doc, node, frame, painted, clear, area=None):

@@ -24,7 +24,12 @@ Sweep::Sweep(const Brush &brush) : b(brush)
         s.begin = W * clamp(.05f + .06f * noise(v * 4, 19, q) + .012f * noise(v * 15, 20, q) + .25f * v * v, 0, .2f);
         s.lift = clamp(.16f + .16f * noise(v * 8, 17, q) + .16f * noise(v * 31, 18, q), 0, .5f);
         const float tone = 1 + .05f * noise(v * 9, 21, q) + .03f * noise(v * 40, 22, q);     // never mixed perfectly
-        s.source = {{b.color.c[0] * tone, b.color.c[1] * tone, b.color.c[2] * tone}}; s.color = s.source;
+        const Color *from = &b.color;
+        if (!b.more.empty()) {                                          // streaks: each colour has its part of the brush, with hairs of the others in it
+            const int k = int(b.more.size()) + 1, at = int(clamp((v / 1.16f + .5f) * k + .9f * noise(v * 9, 23, q) + 1.3f * noise(v * 31, 24, q), 0, k - .01f));
+            if (at) from = &b.more[at - 1];
+        }
+        s.source = {{from->c[0] * tone, from->c[1] * tone, from->c[2] * tone}}; s.color = s.source;
     }
 }
 
@@ -64,14 +69,18 @@ QRect Sweep::run(wet::Work &w, bool end, bool trial)
 {
     m_trial = trial; m_x0 = m_y0 = 1 << 30; m_x1 = m_y1 = -1;
     if (end && m_any && m_line.size() < 4) {                             // a dot: a very short dab
-        Pen c = m_last; c.p = std::max(m_most, .75f); m_line.clear(); const int n = std::max(4, int(W * .6f));
+        Pen c = m_last; c.p = mixf(std::max(m_most, .75f), m_most, b.taper); m_line.clear(); const int n = std::max(4, int(W * .6f * width(c.p)));
         for (int i = 0; i < n; ++i) point(c.x + i - n * .5f, c.y, c.p);
+    }
+    else if (end && m_any && !m_landed && (b.round > 0 || b.taper > 0) && m_line.size() < size_t(.6f * W * width(m_most))) {       // a touch: as long as a dab, the way the pen went
+        const P from = m_line.front(), to = m_line.back(); const float d = std::max(1e-3f, std::hypot(to.x - from.x, to.y - from.y)); const int n = std::max(4, int(.6f * W * width(m_most)));
+        m_line.clear(); for (int i = 0; i < n; ++i) { const float s = i - n * .5f; point((from.x + to.x) * .5f + s * (to.x - from.x) / d, (from.y + to.y) * .5f + s * (to.y - from.y) / d, m_most); }
     }
     const int N = int(m_line.size()), stop = end ? N - 1 : N - 1 - hold;
     if (stop > m_done) {
         turn(m_done, end ? N : stop + 2);
         const auto quiet = [&](uint32_t s) { return .75f + .45f * noise(1, 2, s); };
-        if (!m_landed) { m_landed = true; if (end) m_short = clamp(N / (1.5f * W), .1f, 1); if (!b.erase) squeeze(w, m_line[0], -1, step(.5f, 1.6f, b.load) * step(.15f, .7f, m_line[0].p) * quiet(q) * .75f, q + 100); }
+        if (!m_landed) { m_landed = true; if (end) m_short = clamp(N / (1.5f * W), .1f, 1); m_tip = end ? std::min(.5f * W, .5f * N) : .5f * W; if (!b.erase) squeeze(w, m_line[0], -1, step(.5f, 1.6f, b.load) * step(.15f, .7f, m_line[0].p) * quiet(q) * .75f, q + 100); }
         const float still = end ? step(.35f, .7f, m_line[N - 1].p) : 1;  // still pressed at the end, or lifted
         for (; m_done < stop; ++m_done) sweep(w, m_done, end ? N : N + (1 << 20), still);
     }
@@ -117,12 +126,12 @@ void Sweep::drop(wet::Work &w, float x, float y, float want, const Color &c)    
 // Paint squeezed out where a loaded brush lands (way = -1), or stops while it is still pressed (way = 1).
 void Sweep::squeeze(wet::Work &w, const P &c, float way, float strength, uint32_t seed)
 {
-    if (strength < .03f) return;
-    const int R = int(W * .85f);
+    strength *= 1 - std::min(1.f, 1.3f * b.grain); if (strength < .03f || b.opacity < 1) return;
+    const float Wide = W, W = Wide * width(c.p); const int R = int(W * .85f);
     for (int y = std::max(0, int(c.y) - R); y <= std::min(w.h - 1, int(c.y) + R); ++y) for (int x = std::max(0, int(c.x) - R); x <= std::min(w.w - 1, int(c.x) + R); ++x) {
         const float ox = x - c.x, oy = y - c.y, u = way * (ox * c.dx + oy * c.dy) / W, v = (-ox * c.dy + oy * c.dx) / W;
         if (u < -.75f || u > .4f || std::fabs(v) > .72f) continue;
-        const float bend = .05f * noise(v * 5, 1, seed) + .025f * noise(v * 14, 2, seed) - .22f * v * v;
+        const float bend = .05f * noise(v * 5, 1, seed) + .025f * noise(v * 14, 2, seed) - .22f * v * v - .5f * bow(clamp(v, -.5f, .5f));
         const float wu = u + .04f * noise(u * 9, v * 9, seed + 5), wv = v + .05f * noise(u * 7, v * 7, seed + 6);
         const float wall = bell((wu - bend) / (.055f + .02f * noise(v * 6, 4, seed))) * step(.60f, .46f, std::fabs(wv)) * clamp(.75f + .7f * noise(v * 4.3f, 9, seed), .1f, 1.3f);
         const float rim = bell((std::fabs(wv) - .5f) / .045f) * step(-.55f, -.02f, wu) * step(.10f, .0f, wu - bend);
@@ -131,9 +140,19 @@ void Sweep::squeeze(wet::Work &w, const P &c, float way, float strength, uint32_
         if (a < .01f) continue;
         const float fold = 1 - std::fabs(noise(wu * 11 + 3 * wv, wv * 6 - 4 * wu, seed + 7)), fine = 1 - std::fabs(noise(wu * 26, wv * 13, seed + 8));
         a *= .45f + .75f * fold * fold + .25f * fine;
-        const int j = int(clamp(v * W + (J - 1) * .5f, 0, float(J - 1)));
+        const int j = int(clamp(v * Wide + (J - 1) * .5f, 0, float(J - 1)));
         amount(w, x, y, a * strength * .105f * W * b.relief, m_comb[j].color);
     }
+}
+
+// A thin film: it lies over what is there like a glaze, and hardly adds thickness.
+void Sweep::film_(Cell &p, float a, float put, const Color &c)
+{
+    const float before = step(.02f, .40f, p.h / SCALE), after = 1 - (1 - before) * (1 - a), t = before <= 0 ? 1 : a / std::max(1e-4f, after);
+    under(p, put * a + 1e-6f, c);
+    for (int k = 0; k < 3; ++k) p.top.c[k] = 1 / mixf(1 / (before <= 0 ? c : p.top).c[k], 1 / c.c[k], t);           // light is averaged here, so a light film also shows on dark paint
+    if (before < .999f) p.h = std::max(p.h, SCALE * (.02f + .38f * (.5f - std::sin(std::asin(clamp(1 - 2 * after, -1, 1)) / 3))));      // the height that covers this much
+    p.h += .15f * a * put * before;
 }
 
 // One step of the comb. Every cell between two positions is visited once. `last` is the number of points of the stroke.
@@ -142,27 +161,33 @@ void Sweep::sweep(wet::Work &w, int i, int last, float still)
     const float runs = std::max(.5f, b.length) * (W + 50), tufts = clamp(b.bristles, 4, 400) / 40, fineness = W * .45f, deepness = clamp(b.relief, 0, 2);
     const int known = int(m_line.size());
     const P &a = m_line[i], &c1 = m_line[i + 1];
+    const float f = width((a.p + c1.p) * .5f), glaze = clamp(b.opacity, 0, 1); const bool thin = glaze < 1;
     const float S = i / W, mx = (a.x + c1.x) * .5f, my = (a.y + c1.y) * .5f, toEnd = float(last - 1 - i) / W;
     float nx = -a.dy - c1.dy, ny = a.dx + c1.dx; const float nl = std::max(1e-3f, std::hypot(nx, ny)); nx /= nl; ny /= nl;
     const bool wide = std::fabs(nx) > std::fabs(ny);
-    const float major = wide ? nx : ny, minor = wide ? ny : nx, m0 = wide ? mx : my, o0 = wide ? my : mx, far = (.58f * W + 2) * std::fabs(major);
+    const float major = wide ? nx : ny, minor = wide ? ny : nx, m0 = wide ? mx : my, o0 = wide ? my : mx, far = (.58f * W * f + 2) * std::fabs(major);
     for (int m = std::max(0, int(std::floor(m0 - far))); m <= std::min((wide ? w.w : w.h) - 1, int(std::ceil(m0 + far))); ++m) {
         const int o = int(std::floor(o0 + (m - m0) / major * minor));
         for (int e = o - 1; e <= o + 2; ++e) {
             const int x = wide ? m : e, y = wide ? e : m;
             if (x < 0 || y < 0 || x >= w.w || y >= w.h) continue;
             if ((x - a.x) * a.dx + (y - a.y) * a.dy < 0 || (x - c1.x) * c1.dx + (y - c1.y) * c1.dy >= 0) continue;
-            const float v = ((x - mx) * nx + (y - my) * ny) / W;
+            const float v = ((x - mx) * nx + (y - my) * ny) / (W * f);
             const float wander = v + .018f * noise(S * .9f, v * 3, q + 30) + .006f * noise(S * 4, v * 9, q + 31);
             const int j = int(std::lround(wander * W + (J - 1) * .5f));
             if (j < 0 || j >= J) continue;
-            Strip &br = m_comb[j]; if (i < br.begin * m_short) continue;
+            Strip &br = m_comb[j]; const float tip = b.round > 0 ? m_tip * f * bow(clamp(v + .03f * noise(v * 21, 25, q), -.5f, .5f)) : 0;
+            if (i < br.begin * m_short + tip) continue;
             Cell &p = *at(w, x, y);
 
             // Does this bristle touch? Long ones reach first; paint on the brush fills the valleys of the cloth.
             const float full = std::min(1.f, br.load), bare = p.dry > .5f ? 0 : std::exp(-p.h / (1.2f * WEAVE)), relief = bare > .02f ? thread(x, y) / WEAVE * bare : 0;
-            const float soft = step(0, .12f * m_short, (i - br.begin * m_short) / W), press = m_line[std::clamp(int(i + 2 * br.lag * step(.3f, 1.2f, S)), 0, known - 1)].p;
-            const float touch = step(-.07f, .11f, 1.25f * press - br.reach * (1.45f - .5f * full) + .09f * relief - .12f + .35f * full - .95f * (1 - full) * (1 - full)) * mixf(step(0, .10f * m_short, toEnd - br.lift * m_short), 1, still);
+            const float soft = step(0, .12f * m_short, (i - br.begin * m_short - tip) / W), pen = m_line[std::clamp(int(i + 2 * br.lag * step(.3f, 1.2f, S)), 0, known - 1)].p, press = b.taper > 0 ? pen + b.taper * .75f * (1 - pen) : pen;       // a brush that narrows keeps its hairs together
+            float touch = step(-.07f, .11f, 1.25f * press - br.reach * (1.45f - .5f * full) + .09f * relief - .12f + .35f * full - .95f * (1 - full) * (1 - full)) * mixf(step(0, .10f * m_short, toEnd - br.lift * m_short), 1, still);
+            if (tip > 0) touch *= step(0, .05f * m_short, toEnd - tip / W);
+            float caught = 1;                                            // how much of the paint the threads take here
+            if (b.grain > 0 && touch > 0) { const float firm = clamp(press * (.35f + .65f * full), 0, 1); caught = mixf(1, step(-.42f, .42f, cloth(x, y) + 1.5f * firm - .95f + .25f * noise(v * 14, S * .8f, q + 80)), b.grain); touch *= caught; }
+            if (thin && b.erase) touch *= glaze;
             if (touch <= 0) continue;
             if (b.erase) {
                 p.h *= 1 - .97f * touch; p.dry *= 1 - .97f * touch; if (p.h < .02f && p.dry < .02f) p = Cell{};
@@ -178,7 +203,7 @@ void Sweep::sweep(wet::Work &w, int i, int last, float still)
             if (fold > 0) { const float line = noise(S * 1.1f + v * 1.3f, v * 2.6f - S * .5f, q + 60); fold *= (line > 0 ? bell(line / .035f) : bell(line / .13f)) * (.6f + .5f * noise(S * 11, v * 11, q + 62)); }
 
             // Take: paint that is higher than the gap under the bristle is pushed along.
-            const float gap = film * clamp(1 + .9f * mark, .12f, 3) * (1.35f - .6f * press), take = touch * (.15f + .40f * soft) * std::max(0.f, p.h - gap);
+            const float gap = film * clamp(1 + .9f * mark, .12f, 3) * (1.35f - .6f * press), take = touch * (.15f + .40f * soft) * std::max(0.f, p.h - gap) * glaze;
             if (take > 0) {
                 br.color = blend(br.color, p.top, (.25f + .75f * b.mix) * take / (take + film * 26 * (.25f + br.load)));
                 br.load += .6f * take / film / runs; br.spill += .8f * take * soft;
@@ -197,12 +222,14 @@ void Sweep::sweep(wet::Work &w, int i, int last, float still)
                 const float dragged = wet > 0 ? step(-.16f, .16f, wet * 1.5f - pick) : 0;
                 if (dragged > 0) c = blend(c, blend(p.top, br.color, .15f), dragged);
             }
-            under(p, give + 1e-6f, c); p.top = on ? blend(p.top, c, clamp(1.6f * give / film, 0, 1)) : c; p.h += give; touched(w, x, y);
-            br.load = std::max(0.f, br.load - put / film / runs);
+            if (thin || caught < .97f) { film_(p, std::min(1.f, (thin ? 1 : 1.35f) * glaze * touch) * clamp(1 + .35f * mark, .5f, 1.4f) * std::min(1.f, .35f + .65f * full), give, c); if (!thin) p.h += .7f * caught * give; }
+            else { under(p, give + 1e-6f, c); p.top = on ? blend(p.top, c, clamp(1.6f * give / film, 0, 1)) : c; p.h += give; }
+            touched(w, x, y);
+            br.load = std::max(0.f, br.load - put * glaze / film / runs);
             br.color = blend(br.color, br.source, std::min(1.f, .035f * full * 60 / W));
         }
     }
-    if (b.erase) return;
+    if (b.erase || thin) return;
     // Paint on the brush creeps sideways, and is squeezed out at both edges as a raised lip.
     for (int j = 0; j < J; ++j) m_flow[j] = m_comb[j].load;
     for (int j = 1; j + 1 < J; ++j) m_comb[j].load += .04f * (m_flow[j - 1] + m_flow[j + 1] - 2 * m_flow[j]);
@@ -210,9 +237,9 @@ void Sweep::sweep(wet::Work &w, int i, int last, float still)
         float mean = 0, spill = 0; const int band = std::max(2, int(W * .10f)), edge = int((J - 1) * .5f + side * .42f * W);
         for (int k = 0; k < band; ++k) { Strip &t = m_comb[std::clamp(int((J - 1) * .5f + side * (.5f * W - k)), 0, J - 1)]; mean += t.load / band; spill += t.spill / band; t.spill *= .985f; }
         const float burst = clamp(.42f + .8f * noise(S * 1.9f, side * 7.f, q + 50) + .6f * noise(S * 8, side * 9.f, q + 51), 0, 2);     // the lip comes and goes
-        const float amount = (step(.35f, 1.0f, mean) * .085f * W * b.relief + .10f * spill) * burst * step(.2f, .6f, a.p) * mixf(step(.05f, .3f, float(last - i) / W), 1, still);
+        const float amount = (1 - std::min(1.f, 1.3f * b.grain)) * f * (step(.35f, 1.0f, mean) * .085f * W * b.relief + .10f * spill) * burst * step(.2f, .6f, a.p) * mixf(step(.05f, .3f, float(last - i) / W), 1, still) * (b.round > 0 ? step(.7f, 1.1f, i / (m_tip * f * b.round)) * step(.7f, 1.1f, (last - 1 - i) / (m_tip * f * b.round)) : 1);
         if (amount < .02f * film) continue;
-        const float r = std::max(.8f * SCALE, W * (.024f + .012f * noise(S * 5, side * 3.f, q + 52))), away = side * W * (.515f + .022f * noise(S * 2.4f, side * 5.f, q + 53) + .016f * noise(S * 9, side * 5.f, q + 54) + .006f * noise(S * 30, side * 5.f, q + 55));
+        const float r = std::max(.8f * SCALE, W * (.024f + .012f * noise(S * 5, side * 3.f, q + 52)) * f), away = side * W * f * (.515f + .022f * noise(S * 2.4f, side * 5.f, q + 53) + .016f * noise(S * 9, side * 5.f, q + 54) + .006f * noise(S * 30, side * 5.f, q + 55));
         for (float o = -2.4f * r; o <= 2.4f * r; o += 1) {
             const float want = amount * bell(o / r);
             drop(w, a.x - a.dy * (away + o), a.y + a.dx * (away + o), want, m_comb[edge].color);

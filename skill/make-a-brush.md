@@ -33,8 +33,23 @@ make_brush(name="soft graphite", base="c) Pencil-3 Large 4B", texture="images/gr
 
 - **A test sheet** painted with the new brush: light, medium and firm strokes, tilt, hatching, and one long even stroke, where a repeating pattern is easiest to see.
 - **The settings that differ** from the base brush.
+- **A warning** when the light, medium or firm test stroke left almost nothing. For a brush that only blends or erases, this is normal.
 - **The settings with no effect,** because this engine does not have them or their option is off.
 - An unknown setting is refused, with the closest name.
+
+## Light strokes that vanish
+
+In `c) Pencil-3 Large 4B` the strength of the texture follows the pressure, and less strength also takes paint away. A copy keeps this. With a tip and a texture of its own, one such copy painted almost nothing below pressure 0.3, whatever `opacity_by_pressure` said. This curve keeps the strength the same at every pressure:
+
+```python
+settings={"texture_strength_by_pressure": "0,1; 1,1", "opacity_by_pressure": "0,0.35; 1,1"}
+```
+
+Then `opacity_by_pressure` and `size_by_pressure` alone decide how pale and thin a light stroke is. A curve such as `"0,0.7; 1,1"` lies in between.
+
+## Size
+
+`draw` uses the size the brush was made with when it names a brush without a size. A `size` in `draw` always wins. Without a brush name, the last brush and size of the layer are used again.
 
 ## Versions
 

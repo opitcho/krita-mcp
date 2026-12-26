@@ -36,6 +36,11 @@ struct Brush {
     float length = 7.5f;                  // brush widths until it is empty
     float bristles = 40;                  // tufts across the brush: few and coarse, or many and fine
     float relief = 1;                     // thickness of the film and depth of the furrows
+    float taper = 0;                      // how much the width follows the pressure: 0 not, 1 all of it
+    float round = 0;                      // the start and the end: 0 a straight edge, 1 half a circle
+    float grain = 0;                      // 1: the paint catches only on the threads of the canvas, also over other paint
+    float opacity = 1;                    // below 1: a thin film, and the paint below shows through
+    std::vector<Color> more;              // other colours on the same brush, side by side with the first
     bool erase = false;                   // scrape paint off, down to the canvas
 };
 
@@ -88,6 +93,24 @@ inline float thread(int x, int y)         // the woven cloth
     return WEAVE * (.22f * std::max(a, b) + .42f * noise(x * .5f / SCALE, y * .5f / SCALE, 94) + .35f * noise(x * .16f / SCALE, y * .16f / SCALE, 95));
 }
 
+// How high the cloth is at a point, about -1 to 1, for paint that only catches on the threads. Linen: every thread has
+// its own height, and is thick in some places and thin in others. It dips a little where another thread crosses over it.
+inline float yarn(float across, float along, int other, uint32_t seed)
+{
+    const int n = int(std::floor(across)); const float off = 2 * (across - n) - 1;                       // -1 to 1 over the thread
+    const float slub = noise(along * .16f, n * 7.3f, seed), wide = clamp(.72f + .34f * slub + .16f * lattice(n, 3, seed), .3f, 1.15f);
+    const float over = ((n + other) & 1 ? 1.f : -1.f) * std::sin(3.14159f * (along - std::floor(along)));
+    return 1 - off * off / (wide * wide) + .20f * over + .38f * lattice(n, 5, seed) + .45f * slub + .28f * noise(along * .55f, n * 3.1f, seed + 1);
+}
+inline float cloth(int x, int y)
+{
+    const float px = x / SCALE, py = y / SCALE, T = 3.1f;
+    const float X = px / T + 1.3f * noise(px * .017f, py * .017f, 91) + .35f * noise(px * .06f, py * .025f, 92), Y = py / T + 1.3f * noise(px * .017f, py * .017f, 93) + .35f * noise(px * .025f, py * .06f, 97);
+    const float warp = yarn(X, Y, int(std::floor(Y)), 98) - .22f, weft = yarn(Y, X, int(std::floor(X)) + 1, 99);      // the threads across lie a little higher
+    const float top = std::max(warp, weft) + .25f * std::max(0.f, std::min(warp, weft));
+    return .85f * top - .72f + .30f * noise(px * .10f, py * .10f, 95) + .30f * noise(px * .03f, py * .03f, 96) + .10f * noise(px * .7f, py * .7f, 94);
+}
+
 // One stroke. Points can come one after the other, as from a pen. The end of a brush stroke looks different from
 // its middle, so `run(false)` stops one brush width before the last point, and `run(true)` paints the end.
 class Sweep
@@ -105,6 +128,9 @@ private:
     struct Strip { float load, reach, spill, lag, lift, begin; Color color, source; };
     void point(float x, float y, float p);
     void turn(int from, int to);
+    float width(float p) const { return b.taper <= 0 ? 1 : std::max(mixf(1, .06f + .94f * p, b.taper), std::min(1.f, 2.5f / W)); }      // as a part of the size
+    float bow(float v) const { return b.round <= 0 ? 0 : b.round * (1 - std::sqrt(std::max(0.f, 1 - 4 * v * v))); }                   // how far the edge of a round end lies behind its middle, 0 to 1
+    void film_(Cell &p, float a, float put, const Color &c);
     void squeeze(wet::Work &w, const P &c, float way, float strength, uint32_t seed);
     void sweep(wet::Work &w, int i, int last, float still);
     void amount(wet::Work &w, int x, int y, float amount, const Color &c);
@@ -116,7 +142,7 @@ private:
     Brush b; float W, film; uint32_t q; int J, look, hold;
     std::vector<P> m_line; std::vector<Strip> m_comb; std::vector<float> m_flow;
     Pen m_last{0, 0, 0}; bool m_any = false; float m_gone = 0, m_most = 0;      // length since the last point of the line
-    int m_done = 0; bool m_landed = false, m_trial = false; float m_short = 1;      // m_short: below 1 in strokes shorter than the brush is wide
+    int m_done = 0; bool m_landed = false, m_trial = false; float m_short = 1, m_tip = 0;      // m_short: below 1 in strokes shorter than the brush is wide
     int m_x0 = 1 << 30, m_y0 = 1 << 30, m_x1 = -1, m_y1 = -1;       // changed since the last run
     using Marks = std::vector<uint8_t>;
     std::vector<std::shared_ptr<Marks>> m_marks;                    // the cells this stroke changed, by tile

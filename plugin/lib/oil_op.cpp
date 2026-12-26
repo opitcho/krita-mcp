@@ -45,7 +45,9 @@ namespace {
 const char *const BRUSH = "o) Oil";
 struct Setting { const char *key; double normal, low, high; const char *says; };
 const Setting SETTINGS[] = {{"Oil/size", 60, 2, 1000, "Size"}, {"Oil/load", 1, .1, 2, "Paint on the brush"}, {"Oil/length", 7.5, .5, 100, "Brush widths until it is empty"},
-                            {"Oil/mix", .3, 0, 1, "Mixes with wet paint"}, {"Oil/bristles", 40, 4, 400, "Tufts of bristles"}, {"Oil/relief", 1, 0, 2, "Thickness"}};
+                            {"Oil/mix", .3, 0, 1, "Mixes with wet paint"}, {"Oil/bristles", 40, 4, 400, "Tufts of bristles"}, {"Oil/relief", 1, 0, 2, "Thickness"},
+                            {"Oil/taper", 0, 0, 1, "Narrower when pressed lightly"}, {"Oil/round", 0, 0, 1, "Round start and end"}, {"Oil/grain", 0, 0, 1, "Catches on the canvas"},
+                            {"Oil/opacity", 1, .02, 1, "Covers: below 1 a thin film"}};
 double value(const KisPropertiesConfiguration *s, const char *key) { for (const Setting &one : SETTINGS) if (!qstrcmp(one.key, key)) return qBound(one.low, s->getDouble(key, one.normal), one.high); return 0; }
 
 class OilSettings : public KisPaintOpSettings
@@ -75,6 +77,8 @@ public:
     {
         m_brush.size = float(s->paintOpSize()) * oil::FINE; m_brush.load = float(value(s.data(), "Oil/load")); m_brush.length = float(value(s.data(), "Oil/length"));
         m_brush.mix = float(value(s.data(), "Oil/mix")); m_brush.bristles = float(value(s.data(), "Oil/bristles")); m_brush.relief = float(value(s.data(), "Oil/relief"));
+        m_brush.taper = float(value(s.data(), "Oil/taper")); m_brush.round = float(value(s.data(), "Oil/round")); m_brush.grain = float(value(s.data(), "Oil/grain")); m_brush.opacity = float(value(s.data(), "Oil/opacity"));
+        for (const QString &one : s->getString("Oil/colors").split(',', Qt::SkipEmptyParts)) { const QColor o(one); m_brush.more.push_back(oil::pigment(o.redF(), o.greenF(), o.blueF())); }
         m_brush.erase = painter->compositeOpId() == COMPOSITE_ERASE;
         QColor c; painter->paintColor().toQColor(&c); m_brush.color = oil::pigment(c.redF(), c.greenF(), c.blueF());
         if (KisSelectionSP chosen = painter->selection()) m_mask = chosen->projection();

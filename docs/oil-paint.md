@@ -21,6 +21,10 @@ If no state fits, somebody changed the layer with another tool. The newest state
 
 Krita has a place of its own for such data, `KisInterstrokeData`. It is not used: Krita throws it away when another tool changes the layer, does not copy it with the layer, and does not save it.
 
+## New settings and old paintings
+
+`taper`, `round`, `grain`, `colors` and `opacity` are off when they are not given. Then the engine must paint exactly as before, because old strokes are painted again when one of them is changed. `tools/oil_try.sh` can check that: the same file of strokes, painted by the old and the new program, gives the same picture.
+
 ## In the file
 
 - `krita-mcp/paint/<layer id>`: the newest paint of a layer, packed. It is written shortly after each change, and before `save`.
