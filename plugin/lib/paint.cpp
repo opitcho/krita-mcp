@@ -19,6 +19,8 @@
 
 #include <KisAsynchronousStrokeUpdateHelper.h>
 #include <KisFreehandStrokeInfo.h>
+#include <KisGlobalResourcesInterface.h>
+#include <KisRequiredResourcesOperators.h>
 #include <KisResourceModel.h>
 #include <KisResourceTypes.h>
 #include <KoCanvasResourceProvider.h>
@@ -63,6 +65,7 @@ struct Job {
     QMap<QString, KisSelectionSP> masks;    // masks of single items, by path
     QRect only;                // empty: the whole layer. Otherwise only this area changes
     QVector<QSharedPointer<Prepared>> prepared;     // one for each item, null for fills and pictures
+    QMap<QString, KisPaintOpPresetSP> brushes;      // by name: a copy of the brush that has its tip and pattern with it
     int next = 0;              // the first item that was not handed to Krita yet
     std::shared_ptr<WaterRun> water; int waterItems = 0;                    // watercolour that is being painted on its own thread
     wet::Paint paint; bool wet = false;                                     // the wet state behind the pixels of the copy, if the last item was watercolour
@@ -171,7 +174,14 @@ KisSelectionSP maskFor(Job &job, const QJsonObject &item)
 // of a job are made before the first one is painted. Otherwise the two would mix, in a new way each time.
 QSharedPointer<Prepared> prepareStroke(Job &job, const QJsonObject &s)
 {
-    KisPaintOpPresetSP preset = presetNamed(s["preset"].toString());
+    // A brush looks up its tip and its pattern in Krita's database, which takes longer than everything else here.
+    // So one copy for each name looks them up, and the strokes of the job are copies of that copy.
+    KisPaintOpPresetSP &withTip = job.brushes[s["preset"].toString()];
+    if (!withTip) {
+        withTip = presetNamed(s["preset"].toString());
+        KisRequiredResourcesOperators::createLocalResourcesSnapshot(withTip.data(), KisGlobalResourcesInterface::instance());
+    }
+    KisPaintOpPresetSP preset = withTip->clone().dynamicCast<KisPaintOpPreset>();
     preset->settings()->setPaintOpSize(s["size"].toDouble());
     // Like Krita's slider, this goes into the brush as well: some brushes only look there.
     need(!wet::engineNamed(preset->paintOp().id()) || s["opacity"].toDouble(1) >= 1, "this paint has no opacity, because it has a thickness. Use a brush with less load or more length for thinner paint, or lower the opacity of the layer");
@@ -435,6 +445,7 @@ void start(Job &job)
     }
     job.next = 0;
     job.prepared.clear();
+    job.brushes.clear();
     job.water.reset(); job.wet = false; job.paint = wet::Paint();
     if (job.copy) wet::detach(job.copy->paintDevice().data());
     job.hidden = new KisImage(nullptr, image->width(), image->height(), image->colorSpace(), "krita-mcp hidden");
