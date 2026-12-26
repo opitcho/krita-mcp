@@ -11,6 +11,8 @@ A crash of a Krita in which no agent did anything does not count.
     call("core_place", [7, 8])  -> {"done": False}, with "busy" while the user draws and "again" when the
                                    layer has changed, or {"done": True, "areas": [...], "snapshots": [12, 13]}
     call("core_cancel", 7)      -> {...}
+    call("core_seen", doc_id, layer_id)     -> {"seen": "..."}, which is another text after every change of the layer's pixels.
+                                   core_paint answers the same text as "seen" when the layer is as it was then
     call("core_snapshot", doc_id, layer_id, 0, "restore", 12)        "keep", "restore" or "drop"
     call("core_frame", doc_id, layer_id, 12, "blank")                -> {"done": True, "frame": 12}
     call("core_brush", {...}), call("core_presets", {...})           make a brush, list brushes
@@ -36,7 +38,7 @@ import os
 from .errors import ToolError
 
 BUILT_FOR = "5.3.5"
-FUNCTIONS = ("core_paint", "core_place", "core_cancel", "core_snapshot", "core_frame",
+FUNCTIONS = ("core_paint", "core_place", "core_cancel", "core_seen", "core_snapshot", "core_frame",
              "core_brush", "core_presets", "core_brush_file", "core_look", "core_store_paint", "core_engines", "core_water_dry")
 library = None
 reason = None           # why there is no library
@@ -167,6 +169,11 @@ def when_free(function, *args):
     return answer
 
 
+def seen(doc_id, layer_id):
+    """A text that is another one after every change of the pixels of this layer."""
+    return call("core_seen", doc_id, layer_id)["seen"]
+
+
 class Again(Exception):
     """The user changed the layer while it was painted. Nothing was placed: look at the layer again first."""
 
@@ -176,14 +183,17 @@ def paint(jobs, paused=lambda: False, unchanged=None):
 
     While `paused()` is true nothing is placed, because core_place is not called. `unchanged` is a
     generator function. It runs when the library has its copies, and returns whether the layers still
-    are what the jobs were made for.
+    are what the jobs were made for. It gets what core_seen says about the layer of each job, as it was
+    when the copy was made.
     """
-    numbers = []
+    numbers, seen = [], []
     try:
         for job in jobs:
-            numbers.append(call("core_paint", job)["job"])
+            answer = call("core_paint", job)
+            numbers.append(answer["job"])
+            seen.append(answer.get("seen"))
             yield "painting"
-        if unchanged and not (yield from unchanged()):
+        if unchanged and not (yield from unchanged(seen)):
             raise Again
         while True:
             state = "painting"

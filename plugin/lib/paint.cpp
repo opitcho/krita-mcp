@@ -58,6 +58,7 @@ struct Job {
     QString doc, layer;
     int frame = 0;
     int seen = 0;              // state of the real layer when the copy was made
+    QString mark;              // the same for core_seen, from before the copy was made
     QJsonObject json;          // kept, to paint again if the real layer changes
     KisImageSP hidden;
     KisPaintLayerSP copy;
@@ -428,10 +429,17 @@ KisPaintDeviceSP everythingBelow(KisImageSP image, KisNodeSP node)
     return below;
 }
 
+// A text that is another one after every change of the pixels. Krita counts every time that something asks to write.
+QString markOf(KisPaintDeviceSP device)
+{
+    return QString("%1 %2").arg(quintptr(device.data())).arg(device->sequenceNumber());
+}
+
 void start(Job &job)
 {
     KisImageSP image = imageOf(job.doc);
     KisPaintDeviceSP real = nodeOf(image, job.layer)->paintDevice();
+    job.mark = markOf(real);                 // first, because looking at a frame changes it
     const QJsonArray only = job.json["area"].toArray();
     if (only.size() == 4) job.only = QRect(only[0].toInt(), only[1].toInt(), only[2].toInt(), only[3].toInt());
     KisPaintDeviceSP device;
@@ -507,7 +515,18 @@ CORE_API char *core_paint(const char *text)
             if (item.toObject()["kind"].toString() == "stroke") presetShared(item.toObject()["preset"].toString());
         start(job);
         jobs[++lastJob] = job;
-        return {{"job", lastJob}};
+        return {{"job", lastJob}, {"seen", job.mark}};
+    });
+}
+
+// For a caller that makes a checksum of a layer before core_paint: when core_paint answers the same "seen" as
+// this did before the checksum, the copy has the pixels of the checksum.
+CORE_API char *core_seen(const char *docId, const char *layerId)
+{
+    return guarded([&]() -> QJsonObject {
+        KisPaintDeviceSP real = nodeOf(imageOf(docId), layerId)->paintDevice();
+        need(real, "this layer has no pixels");
+        return {{"seen", markOf(real)}};
     });
 }
 

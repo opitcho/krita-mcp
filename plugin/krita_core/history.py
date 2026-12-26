@@ -78,11 +78,18 @@ def state(doc, node, trusted=False):
     return empty, checksum
 
 
-def unchanged(doc, plans):
+def unchanged(doc, plans, marks=()):
     """For loader.paint: do these layers, as (node, checksum, frame), still have the pixels they had? Without this,
-    a stroke of the user could be wiped out by a call that paints the whole layer again."""
-    def look():
-        for node, before, frame in plans:
+    a stroke of the user could be wiped out by a call that paints the whole layer again.
+
+    `marks` has for each plan what loader.seen said before the checksum of the plan was made, or None. When the
+    library saw the same at the moment of its copy, nothing has written to the layer in between, so the
+    checksum is not made a second time. For a large layer that is a third of all checksums of a call.
+    """
+    def look(now=()):
+        for i, (node, before, frame) in enumerate(plans):
+            if i < len(marks) and i < len(now) and marks[i] and marks[i] == now[i] and not node.animated():
+                continue
             known = seen_frames.get(key(doc, node))
             if store.combined((yield from store.digests(doc, node, known if node.animated() else None, frame))) != before:
                 return False

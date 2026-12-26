@@ -112,6 +112,7 @@ def draw(session, doc, layer, strokes=None, brush=None, replace=None, inside=Non
 
 def _draw(doc, node, new, replace, frame):
     refuse_locked(node)
+    mark = loader.seen(nodes.layer_id(doc.rootNode()), nodes.layer_id(node))       # before the checksum is made
     in_sync, before = yield from history.state(doc, node)
     step = begin(doc, node, before, in_sync)
     stored, made, _ = step.strokes
@@ -135,7 +136,7 @@ def _draw(doc, node, new, replace, frame):
         _, before = yield from history.state(doc, node)
     try:
         answer = yield from loader.paint([painting.job(doc, node, frame, painted, clear, area)], paused,
-                                         history.unchanged(doc, [(node, before, frame)]))
+                                         history.unchanged(doc, [(node, before, frame)], [mark]))
     except BaseException:
         if doc.width():
             for one in step.new_frames:

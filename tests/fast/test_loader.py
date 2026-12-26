@@ -84,7 +84,7 @@ def test_a_layer_that_changed_is_not_painted_over(library):
     with pytest.raises(loader.Again):
         run(loader.paint([{}]))
 
-    def changed():
+    def changed(seen):
         yield
         return False
     with pytest.raises(loader.Again):
