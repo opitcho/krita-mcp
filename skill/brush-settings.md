@@ -13,6 +13,7 @@
 | `scatter` | how far stamps land beside the line | `ScatterValue` | pixel, smudge |
 | `blend` | the blend mode with the paint below | `CompositeOp` | all |
 | `texture_scale` | the size of the paper texture | `Texture/Pattern/Scale` | pixel, smudge |
+| `texture_strength` | how much the texture counts, 0 to 1. In pencils such as `c) Pencil-3 Large 4B`, less strength also takes paint away: see [Light strokes that vanish](make-a-brush.md#light-strokes-that-vanish) | `Texture/Strength/Value` | pixel, smudge |
 | `tip_order` | how the next of several tips is chosen | in the tip file | pixel, smudge |
 | `relief` | how strongly the light and dark parts of the tip show as ridges and furrows | pixel: lightness strength; smudge: `PaintThickness` | pixel, smudge |
 | `over_thick` | what thick paint does to ridges that are there: `add` or `replace` | `PaintThicknessThicknessMode` | smudge |

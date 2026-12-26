@@ -48,7 +48,7 @@ struct CurveSetting { QString plain, krita; double most; };
 const QVector<CurveSetting> CURVE_SETTINGS = {
     {"size", "Size", 1}, {"spacing", "Spacing", 1}, {"angle", "Rotation", 1}, {"opacity", "Opacity", 1},
     {"flow", "Flow", 1}, {"scatter", "Scatter", 5}, {"relief", "LightnessStrength", 1}, {"relief", "PaintThickness", 1},
-    {"smudge", "SmudgeRate", 1}, {"color_rate", "ColorRate", 1}};
+    {"smudge", "SmudgeRate", 1}, {"color_rate", "ColorRate", 1}, {"texture_strength", "Texture/Strength/", 1}};
 
 const QMap<QString, QString> OTHER_SETTINGS = {
     {"blend", "CompositeOp"}, {"texture_scale", "Texture/Pattern/Scale"}, {"over_thick", "PaintThicknessThicknessMode"},
@@ -57,8 +57,10 @@ const QMap<QString, QString> OTHER_SETTINGS = {
 
 // "tip_order" lives in the tip file. "distance" is the length of the "_by_distance" curves.
 const QStringList PLAIN = {"size", "spacing", "angle", "opacity", "flow", "scatter", "relief", "smudge", "color_rate", "blend",
-                           "texture_scale", "over_thick", "mix_with", "bristles", "paint_load", "soak", "tip_order", "distance",
+                           "texture_scale", "texture_strength", "over_thick", "mix_with", "bristles", "paint_load", "soak", "tip_order", "distance",
                            "load", "length", "mix", "taper", "round", "grain", "water", "pigment", "dryness", "paint"};
+
+const char *const OLD_STRENGTH = "Texture/Pattern/Strength";       // older brushes still carry it
 
 // The settings of our own oil paint (oil_op.cpp), with their limits.
 struct OilSetting { const char *plain, *krita; double low, high; };
@@ -357,7 +359,7 @@ QJsonObject describe(const KisPaintOpPresetSP &preset)
     for (const CurveSetting &c : CURVE_SETTINGS) {
         if (!settingsOf(engine).contains(c.krita + "Value")) continue;
         const KisCurveOptionData option = curvesOf(c, s);
-        const bool shown = c.plain != "relief" || heightTip(s);
+        const bool shown = c.plain == "relief" ? heightTip(s) : c.plain != "texture_strength" || s->getBool("Texture/Pattern/Enabled");
         if (shown && !out.contains(c.plain)) out[c.plain] = option.isChecked ? std::round(option.strengthValue * 1e4) / 1e4 : c.plain == "scatter" ? 0.0 : 1.0;
         for (const KisSensorData *sensor : option.sensors()) {
             if (!shown || !option.isChecked || !option.useCurve || !sensor->isActive) continue;
@@ -369,6 +371,7 @@ QJsonObject describe(const KisPaintOpPresetSP &preset)
         for (const char *end : {"Value", "Sensor", "UseCurve", "UseSameCurve", "commonCurve"}) all.remove(c.krita + end);
         all.remove("Pressure" + c.krita);
     }
+    all.remove(OLD_STRENGTH);
     if (engine == "mypaintbrush") out["opacity"] = s->paintOpOpacity();
 
     for (auto o = OTHER_SETTINGS.begin(); o != OTHER_SETTINGS.end(); ++o) {
@@ -582,6 +585,11 @@ struct Change {
             if (curve.krita.isEmpty()) return missing(name);
             if (!heightTip(s)) return none(name, "the tip is not a height map");
             setStrength(curve, relief);
+        } else if (name == "texture_strength") {
+            const double strength = numberIn(name, v, 0, 1);
+            if (curve.krita.isEmpty()) missing(name);
+            else if (!s->getBool("Texture/Pattern/Enabled")) none(name, "this brush has no texture");
+            else setStrength(curve, strength);
         } else if (!curve.plain.isEmpty()) {
             setStrength(curve, numberIn(name, v, 0, curve.most));
         } else if (name == "blend") {
@@ -716,10 +724,12 @@ QJsonObject makeBrush(const QJsonObject &in)
             const CurveSetting setting = curveSetting(w.setting, c.engine);
             if (setting.krita.isEmpty()) c.missing(w.name);
             else if (w.setting == "relief" && !heightTip(c.settings())) c.none(w.name, "the tip is not a height map");
+            else if (w.setting == "texture_strength" && !c.settings()->getBool("Texture/Pattern/Enabled")) c.none(w.name, "this brush has no texture");
             else c.setCurve(w.name, setting, w.follows, w.curve, distance);
         }
         for (auto k = wanted.krita.begin(); k != wanted.krita.end(); ++k)
-            c.settings()->setProperty(k.key(), kritaValue(k.key(), k.value(), c.settings()->getProperties().value(k.key())));
+            if (k.key() == OLD_STRENGTH) c.none(k.key(), "Krita no longer reads it. Use texture_strength");
+            else c.settings()->setProperty(k.key(), kritaValue(k.key(), k.value(), c.settings()->getProperties().value(k.key())));
     };
     Change trial = change;
     trial.preset = base->clone().dynamicCast<KisPaintOpPreset>();

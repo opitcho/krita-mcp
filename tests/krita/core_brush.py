@@ -57,4 +57,16 @@ for base in ("b) Basic-5 Size", "i) Wet Paint"):                 # several tips 
     name = brush(name="random tips", base=base, tip=dots, tip_is="ink", settings={"spacing": .5})["name"]
     first, second = [bytes(paint_with(name, 60)[1].pixelData(0, 0, W, H)) for _ in range(2)]
     expect(first == second and max(first), f"{base}: three random tips repeat exactly")
+
+# In this pencil the strength of the texture follows the pressure, and less strength takes paint away.
+def light(**settings):
+    r = brush(name="light", base="c) Pencil-3 Large 4B", tip=dots[:1], tip_is="ink", texture=stripes, settings={"size": 20, "opacity": 1, "flow": .9, **settings})
+    return r, sum(alpha(paint_with(r["name"], 20, p=.2)[1]))
+(_, follows), (steady, flat), (_, half) = light(), light(texture_strength_by_pressure="0,1; 1,1"), light(texture_strength_by_pressure="0,1; 1,1", texture_strength=.5)
+expect(flat > 5 * max(1, follows), f"a light stroke stays when the texture strength does not follow the pressure ({follows}, then {flat})")
+expect(0 < half < flat, f"less texture_strength leaves less paint in this pencil ({half})")
+expect("texture_strength_by_pressure" in steady["changed"] and not steady["no_effect"], "the change of the texture strength is reported")
+expect("texture_strength" in light(**{"Texture/Pattern/Strength": .7})[0]["no_effect"].get("Texture/Pattern/Strength", ""), "the old name of the strength is not accepted in silence")
+r = brush(name="no texture", base="b) Basic-5 Size", settings={"texture_strength": .5, "texture_strength_by_pressure": "0,0; 1,1"})
+expect(set(r["no_effect"]) == {"texture_strength", "texture_strength_by_pressure"}, "without a texture its strength has no effect")
 print("FAILED:" if failed else "all ok", failed or "")

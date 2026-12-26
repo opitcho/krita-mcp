@@ -29,7 +29,7 @@ These are the plugin's tools. They are smaller than the MCP tools: the server ch
 | `strokes` | `doc`, `layer`, `frame` | `strokes`, `in_sync` |
 | `undo` | `doc`, `layer`, `steps` | `undone`, `strokes`, `area` |
 | `brushes` | `search`, `name` | `brushes` or `brush` |
-| `make_brush` | `name`, `base`, `tip`, `texture`, `settings` | `name`, `version`, `changed`, `no_effect`, `png` |
+| `make_brush` | `name`, `base`, `tip`, `texture`, `settings` | `name`, `version`, `changed`, `no_effect`, `png`, and `warning` when a test stroke left almost nothing |
 | `frame` | `doc`, `layer`, `frame`, `action`, `strokes` | `frame` |
 | `krita` | `doc`, `calls` | `results` |
 | `changes` | `doc` | `changed`, `area`, `before`, `after` (two PNG paths) |
@@ -79,7 +79,7 @@ Call `core_place` every few milliseconds until it is done: each call also hands 
 - `name`, and `base`: the exact name of a brush. The new brush is called `name@1`, the next one with the same name `name@2`. Earlier ones stay.
 - `tip`: null, or a list of 1 to 8 PNG paths. `tip_is`: `"ink"` (dark is paint) or `"height"` (needs an alpha channel: lightness is the height, alpha is the coverage). Tips larger than 512 pixels are made smaller.
 - `texture`: null, or a PNG path. Dark is paint.
-- `settings`: `size`, `spacing`, `angle`, `opacity`, `flow`, `scatter`, `relief`, `smudge`, `color_rate`, `blend`, `texture_scale`, `over_thick` (`add`, `replace`), `mix_with` (`all`, `own layer`), `bristles` (1 to 100), `paint_load` (pixels of stroke until the paint is gone), `soak`, `tip_order` (`random`, `in turn`, `pressure`, `direction`), `distance` (pixels of stroke that the `_by_distance` curves cover, 1000 if left out). The first nine also take `<setting>_by_<pressure|distance|speed|direction|tilt|random>` with a curve such as `"0,0.3; 1,1"`, which runs straight from point to point. For `tilt`, 1 is an upright pen. All other keys are Krita's own names.
+- `settings`: `size`, `spacing`, `angle`, `opacity`, `flow`, `scatter`, `relief`, `smudge`, `color_rate`, `texture_strength`, `blend`, `texture_scale`, `over_thick` (`add`, `replace`), `mix_with` (`all`, `own layer`), `bristles` (1 to 100), `paint_load` (pixels of stroke until the paint is gone), `soak`, `tip_order` (`random`, `in turn`, `pressure`, `direction`), `distance` (pixels of stroke that the `_by_distance` curves cover, 1000 if left out). The first ten also take `<setting>_by_<pressure|distance|speed|direction|tilt|random>` with a curve such as `"0,0.3; 1,1"`, which runs straight from point to point. For `tilt`, 1 is an upright pen. All other keys are Krita's own names.
 
 It gives `name`, `version`, `changed` (`{"size": [10, 60]}`: before and after) and `no_effect` (`{"relief": "the tip is not a height map"}`).
 

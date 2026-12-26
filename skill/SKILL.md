@@ -47,6 +47,21 @@ The description of each tool has all its arguments and an example.
 - Later calls use the same name to replace, copy, move, hide, undo or animate the group. A folder name means everything inside it.
 - A name says what the section is, not who drew it or in what order. Another agent, or a person in Krita's layer list, finds the way by these names.
 
+## More than 500 strokes
+
+One `draw` call takes at most 500 strokes, and a longer call paints nothing. Split the list over several calls on the same layer. Only the first call has `replace="all"`, the others add to it:
+
+```python
+draw(doc, layer="tree/bark", brush=pencil, strokes=bark[:500], replace="all")
+draw(doc, layer="tree/bark", brush=pencil, strokes=bark[500:1000])
+draw(doc, layer="tree/bark", brush=pencil, strokes=bark[1000:])
+```
+
+- `replace="all"` in a later call would remove what the calls before it painted.
+- Wait for each answer before the next call, so that the strokes keep their order.
+- Each call is its own step: `undo(doc, layer="tree/bark", steps=3)` takes back all three.
+- Sections for each part, such as `tree/bark` and `tree/twigs`, are often better than one long section: each can be changed alone.
+
 ## Looking and correcting
 
 - `view(area=...)` zooms in. `grid` draws numbered lines on the returned picture only. The numbers are document pixels, the same numbers that `points` uses.

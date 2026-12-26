@@ -14,6 +14,8 @@ from .errors import ToolError, nearest
 
 _in_parts = {}              # name -> can a part of a layer be painted again alone?
 SHEET = (1000, 640)
+FIRST_ROW = (("light", 0.25), ("medium", 0.55), ("firm", 1))        # the first strokes of the test sheet
+FAINT = 0.002               # the part of a stroke's band that has paint. Below this, a stroke can hardly be seen
 
 
 def every():
@@ -111,16 +113,34 @@ def make_brush(session, name, base, tip=None, tip_is=None, texture=None, setting
              "texture": paths.picture_file(texture) if texture else None, "settings": settings or {}}
     made = loader.call("core_brush", asked)
     forget_names()
-    size = loader.call("core_presets", {"name": made["name"]})["brush"]["settings"].get("size", 20)
     try:
-        sheet = yield from test_sheet(made["name"], size)
+        sheet, covered = yield from test_sheet(made["name"], own_size(made["name"]) or 20)
     except ToolError as err:
         raise ToolError(f"The brush {made['name']} was made, but its test sheet could not be painted: {err}")
-    return {**made, "png": sheet}
+    warning = faint(covered)
+    return {**made, **({"warning": warning} if warning else {}), "png": sheet}
+
+
+def own_size(name):
+    """The size a brush was made with. None if its engine has no size."""
+    return loader.call("core_presets", {"name": name})["brush"]["settings"].get("size")
+
+
+def faint(covered):
+    """A sentence about the test strokes that left almost nothing, or None. `covered` is from `test_sheet`."""
+    weak = [f"{word} (pressure {pressure:g})" for (word, pressure), part in zip(FIRST_ROW, covered) if part < FAINT]
+    if not weak:
+        return None
+    return (f"Almost nothing was painted by these test strokes: {', '.join(weak)}. If the brush is meant to paint, raise opacity or flow, or "
+            "lower spacing. If only light strokes vanish, a setting follows the pressure: with a texture, try "
+            'texture_strength_by_pressure "0,1; 1,1".')
 
 
 def test_sheet(name, size):
-    """A generator: light, medium and firm strokes, tilt, hatching, a crossing in another colour and one long stroke."""
+    """A generator that returns the picture, and how much of each stroke of the first row is covered with paint, 0 to 1.
+
+    The sheet has light, medium and firm strokes, tilt, hatching, a crossing in another colour and one long stroke.
+    """
     from krita import Krita
     width, height = SHEET
     doc = Krita.instance().createDocument(width, height, "test sheet", "RGBA", "U8", "", 300.0)
@@ -135,7 +155,9 @@ def test_sheet(name, size):
                                   "inside": None, "items": items}])
         yield from nodes.idle(doc)
         doc.refreshProjection()
-        return pictures.write_png(doc.projection(0, 0, width, height), None)[0]
+        third, band = width // len(FIRST_ROW), 120
+        covered = [sum(bytes(node.pixelData(i * third, 0, third, band))[3::4]) / 255 / ((third - 90) * min(size, 90)) for i in range(len(FIRST_ROW))]
+        return pictures.write_png(doc.projection(0, 0, width, height), None)[0], covered
     finally:
         doc.setModified(False)
         doc.close()
@@ -150,7 +172,7 @@ def _test_strokes(width):
         return [[x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n + wave * math.sin(6.3 * i / n),
                  pressure(i / n) if callable(pressure) else pressure, tilt, 0, i * 8] for i in range(n + 1)]
     third = width / 3
-    for i, pressure in enumerate((0.25, 0.55, 1)):
+    for i, (_, pressure) in enumerate(FIRST_ROW):
         yield 1, dark, line(50 + i * third, 60, third - 40 + i * third, 60, pressure, wave=12)
     yield 1, dark, line(50, 170, 470, 170, lambda at: math.sin(math.pi * at))
     yield 1, dark, line(540, 170, 940, 170, 0.6, tilt=50)
