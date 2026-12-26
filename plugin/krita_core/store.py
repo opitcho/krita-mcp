@@ -8,6 +8,7 @@ layer back. They are removed when the file is opened the next time.
 import hashlib
 import json
 import zlib
+from collections import OrderedDict
 
 from . import nodes
 from .common import strokes as st
@@ -17,6 +18,9 @@ SECTION = st.section_key("")
 PAINT = "krita-mcp/paint/"  # thickness and unlit colour of a layer, written by the C++ library
 BAND = 256                  # rows of pixels per step
 BY_HAND = "by hand"         # instead of a checksum: the strokes do not explain all pixels of the layer
+READ_KEPT = 64              # sections whose strokes are remembered as they were read
+
+_read = OrderedDict()       # (doc id, key) -> (the stored bytes, strokes, made frames)
 
 
 def read(doc, key):
@@ -63,15 +67,27 @@ def section(doc, node):
 
 
 def content(doc, node):
-    """The stored strokes of a layer, oldest first, and the frames that `animate` made."""
-    data = read(doc, st.section_key(nodes.layer_id(node)))
+    """The stored strokes of a layer, oldest first, and the frames that `animate` made.
+
+    One call of `draw` asks four times, and reading 5,000 strokes takes 40 ms. So the last answer is kept
+    for as long as the stored bytes are the same. The lists are new each time; the strokes in them are not.
+    """
+    key = st.section_key(nodes.layer_id(node))
+    data = read(doc, key)
     if not data:
         return [], []
-    try:
-        found = st.read(data)
-    except (ValueError, KeyError, TypeError) as err:
-        raise ToolError(f"The strokes of this section cannot be read: {err}. The picture itself is not affected.")
-    return found["strokes"], found.get("made", [])
+    at = nodes.layer_id(doc.rootNode()), key
+    known = _read.get(at)
+    if known is None or known[0] != data:
+        try:
+            found = st.read(data)
+        except (ValueError, KeyError, TypeError) as err:
+            raise ToolError(f"The strokes of this section cannot be read: {err}. The picture itself is not affected.")
+        known = _read[at] = (data, found["strokes"], found.get("made", []))
+        while len(_read) > READ_KEPT:
+            _read.popitem(last=False)
+    _read.move_to_end(at)
+    return list(known[1]), list(known[2])
 
 
 def strokes(doc, node):
