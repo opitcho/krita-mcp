@@ -1,19 +1,23 @@
 # krita-mcp
 
-**Let AI agents draw and paint in [Krita](https://krita.org), with real brushes, together with you.**
+**An [MCP](https://modelcontextprotocol.io) server that lets AI agents draw and paint in [Krita](https://krita.org), together with you.**
 
 ![A Paris garden in autumn, in dabs of paint and pencil, with trees and leaves moving in the wind](docs/images/garden-in-the-wind.webp)
 
 *An agent painted this garden in Krita, dab by dab. A small web page then redraws the stored strokes and lets the wind move them.*
 
-It works with every agent program that speaks [MCP](https://modelcontextprotocol.io).
+## Key features
 
-- **Real strokes** with pressure and tilt, painted by Krita's own brushes
-- **Oil and watercolour that behave like paint**: they stay wet, mix, run dry and soak into the paper
-- **Single strokes can be corrected** later; all the others stay exactly as they are
-- **New brushes** from any picture, and [generated art](skill/generated-pictures.md) as things in the scene, paper or guides
-- **Animation**, exported as GIF or MP4
-- **Several agents and you** in the same drawing, at the same time
+- Direct access to Krita's brush engines: strokes with pressure, angle and speed
+- Custom oil and watercolour engines
+- Multi-agent support: several agents and you in one drawing
+- Animation support, with GIF and MP4 export
+- Editable strokes: change one, and the others stay as they are
+- Custom brushes, made from any picture
+
+## Oil and watercolour
+
+The plugin adds two paint engines of its own to Krita. The paint stays wet, mixes and runs dry like real paint.
 
 | Oil | Watercolour |
 |---|---|
@@ -35,12 +39,6 @@ Keep the folder: the plugin runs from there. Add the server to your agent progra
 ```json
 { "mcpServers": { "krita": { "command": "uv", "args": ["run", "-q", "--project", "/path/to/krita-mcp", "krita-mcp"] } } }
 ```
-
-## Can it really draw?
-
-Left: a picture the agent had never seen. Right: its own drawing, about 100 curves in 7.5 minutes, nothing traced.
-
-![A line drawing of a woman asleep on a bus, and the agent's drawing of it](docs/images/bus.webp)
 
 ## Good to know
 
