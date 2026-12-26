@@ -2,7 +2,7 @@
 bench.py [W H] [strokes] [extra layers] [batch]   prints strokes/s, time per phase, processor load and a checksum of the pixels"""
 import glob,hashlib,json,os,socket,subprocess,sys,time
 N=os.environ.get("BENCH_KRITA","s"); assert N not in "ap"
-SRC="/Users/oscar/programming/drawing/Snowball Studies/Composition/Autumn - impressionist/garden FULL/layers/"
+SRC=os.environ.get("BENCH_LAYERS","/Users/oscar/programming/drawing/Snowball Studies/Composition/Autumn - impressionist/garden FULL/layers/")
 def dev(code):
     c=socket.socket(socket.AF_UNIX); c.connect(f"/tmp/krita-core-dev-{N}.sock"); c.sendall(json.dumps(code).encode()+b"\n"); return json.loads(c.makefile().readline())
 class Core:
@@ -53,6 +53,8 @@ def strokes(n,W,H):
 if __name__=="__main__":
     a=[int(x) for x in sys.argv[1:]]; W,H=(a+[4500,3300])[:2] if len(a)>1 else (4500,3300); n=a[2] if len(a)>2 else 1440; extra=a[3] if len(a)>3 else 0; batch=a[4] if len(a)>4 else 480
     doc=f"bench-{int(time.time())}.kra"; c=Core(); e=dev(TIMERS+"\nprint('timers')"); assert "timers" in e,e
+    dev(f"import gc\nfrom krita_core import listen\n[o.timer.setInterval({os.environ.get('TICK','5')}) for o in gc.get_objects() if type(o) is listen.Core]")
+    dev(f"jobs.SLICE={os.environ.get('SLICE','0.012')}")
     c.call("open",path=doc,width=W,height=H); g="#d8c8a8"
     for i in range(extra+1): c.call("draw",doc=doc,layer=f"ground {i}",strokes=[dict(points=[[0,0],[W,0],[W,H],[0,H]],fill=g)],replace="all")
     s=strokes(n,W,H); dev("T.clear()"); pid=int(open(os.path.expanduser(f"~/programming/krita-mcp.work/logs/krita-{N}.pid")).read()); t=time.time(); u=cpu(pid)

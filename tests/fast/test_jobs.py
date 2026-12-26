@@ -4,7 +4,7 @@ import pytest
 
 from common.formats import check_reply
 from krita_core.errors import ToolError
-from krita_core.jobs import REMEMBERED, Jobs
+from krita_core.jobs import REMEMBERED, SLICE, Jobs
 
 
 class Session:
@@ -70,6 +70,37 @@ def test_one_at_a_time_in_order(world):
     world.steps()
     assert a.got == [{"id": "1", "ok": {"done": True}}] and b.got == [{"id": "2", "ok": {"layer": "left"}}]
     assert not world.jobs.pending()
+
+
+def test_many_small_pieces_in_one_step_but_not_longer_than_a_slice(world):
+    done = []
+
+    def pieces(session):
+        for n in range(30):
+            done.append(n)
+            world.now += SLICE / 10
+            yield
+        return {}
+
+    world.jobs.tools["pieces"] = pieces
+    world.ask(Session(), "1", "pieces")
+    world.jobs.step()
+    assert 9 <= len(done) <= 11         # not one for each step, and not all of them
+
+
+def test_a_state_ends_the_step(world):
+    seen = []
+
+    def painting(session):
+        for n in range(3):
+            seen.append(n)
+            yield "painting"
+        return {}
+
+    world.jobs.tools["painting"] = painting
+    world.ask(Session(), "1", "painting")
+    world.jobs.step()
+    assert seen == [0]                  # Krita must get its turn first
 
 
 def test_state_after_45_seconds_then_result(world):
