@@ -288,6 +288,37 @@ class TestPainting:
             assert color(agent, "mine", 130, 120) == [255, 0, 0, 255] and color(agent, "mine", 330, 170)[3] == 0
         with_agent(test, 500, 300)
 
+    def test_the_remembered_strokes_stay_as_they_are_stored(self):
+        """store.content keeps what it read. No tool may change those strokes, also not one that fails halfway."""
+        same = """
+from krita_core.common import strokes as st
+doc.waitForDone()
+for name, node in nodes.walk(doc.rootNode()): store.content(doc, node)
+mine = [(key, one) for key, one in store._read.items() if key[0] == nodes.layer_id(doc.rootNode())]
+result = [len(mine), all((st.read(data)["strokes"], st.read(data).get("made", [])) == (strokes, made) and
+          store.read(doc, key[1]) == data for key, (data, strokes, made) in mine)]
+"""
+        async def test(agent):
+            async def then(tool, **args):
+                await agent(tool, **args)
+                found = in_krita(FIND.format(path=str(DRAWINGS / agent.doc)) + same)
+                assert found[0] >= 1 and found[1], (tool, args)
+            brush = {"name": PLAIN, "size": 10, "color": "#ff0000"}
+            shape = {"points": [[300, 300], [400, 300], [400, 400]], "fill": "#22aa55"}
+            await then("draw", layer="arm", strokes=[line(1), line(2), shape], brush=brush, inside=[[0, 0], [900, 0], [900, 700], [0, 700]])
+            await then("draw", layer="arm", strokes=[line(3)], replace=[1])
+            await then("draw", layer="other", strokes=[{"copy": "arm", "move": [40, 30], "turn": 20, "color": "#0000ff"}])
+            await then("draw", layer="oil", strokes=[{**line(4), "taper": 0.8, "colors": ["#aa3322"]}, line(5)], brush={"name": "o) Oil", "size": 40})
+            await then("draw", layer="oil", strokes=[{"copy": "oil", "move": [0, 90], "color": "#3355aa"}])
+            await then("edit", what=["arm", "other"], move=[20, 10], scale=0.8)
+            await then("edit", what=["other"], corners=[[100, 100], [500, 150], [500, 450], [100, 400]])
+            await then("undo", layer="other")
+            await agent.refused("draw", layer="arm", strokes=[line(1), {**line(2), "brush": "no such brush"}])
+            await agent.refused("draw", layer="arm", strokes=[line(1)], replace=[9999])
+            await then("animate", parts=[{"name": "arm", "layers": ["arm"], "pivot": [100, 100]}], poses=[{"part": "arm", "at": 2, "turn": 90, "take": 4}])
+            await then("draw", layer="other", strokes=[line(6)], frame=8)
+        with_agent(test)
+
     def test_animate_and_draw_on_a_frame(self):
         async def test(agent):
             brush = {"name": PLAIN, "size": 10, "color": "#ff0000"}

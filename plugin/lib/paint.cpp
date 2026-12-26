@@ -385,6 +385,9 @@ bool feed(Job &job)
         const QJsonObject o = items[job.prepared.size()].toObject();
         job.prepared << (o["kind"].toString() == "stroke" && !isWater(o) ? prepareStroke(job, o) : QSharedPointer<Prepared>());
     }
+    // A brush that picks up the colours of other layers needs their picture to be ready before its first stroke.
+    // Without this, the pixels depend on whether the making of the strokes took longer than the making of that picture.
+    if (job.next == 0 && job.hidden->root()->childCount() > 1 && !job.hidden->isIdle()) return false;
     while (job.next < items.size() && clock.elapsed() < 12) {
         const QJsonObject o = items[job.next].toObject();
         const QString kind = o["kind"].toString();
