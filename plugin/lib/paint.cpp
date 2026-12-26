@@ -38,6 +38,8 @@
 #include <kis_paintop_settings.h>
 #include <kis_resources_snapshot.h>
 #include <kis_surrogate_undo_adapter.h>
+#include <kis_tile_data.h>
+#include <kis_datamanager.h>
 #include <kis_pixel_selection.h>
 #include <kis_selection.h>
 #include <kis_transaction.h>
@@ -493,6 +495,47 @@ void put(KisPaintDeviceSP from, KisPaintDeviceSP real, const QRect &area, KUndo2
     t.endAndTake();      // the record of the change now belongs to the step
 }
 
+// The parts of an area in which two layers can have other pixels. A copy of a layer shares the memory of every
+// tile of 64 x 64 pixels until something writes to the tile, so only tiles with other memory count. Krita then
+// mixes the layers again only there. For the whole area of a layer that takes seconds, in a large drawing
+// with many layers. Call it inside AtFrame.
+QVector<QRect> changedParts(KisPaintDeviceSP made, KisPaintDeviceSP real, const QRect &area)
+{
+    if (area.isEmpty() || made->x() != real->x() || made->y() != real->y() || made->pixelSize() != real->pixelSize()) return {area};
+    const int W = KisTileData::WIDTH, H = KisTileData::HEIGHT;
+    KisDataManagerSP one = made->dataManager(), other = real->dataManager();
+    const bool sameEmpty = made->defaultPixel() == real->defaultPixel();
+    auto same = [&](int col, int row) {
+        bool isOne = false, isOther = false;
+        KisTileSP a = one->getReadOnlyTileLazy(col, row, isOne), b = other->getReadOnlyTileLazy(col, row, isOther);
+        return (!isOne && !isOther) ? sameEmpty : a->tileData() == b->tileData();
+    };
+    auto down = [](int v, int by) { return v >= 0 ? v / by : -((-v + by - 1) / by); };
+    const QRect inside = area.translated(-real->x(), -real->y());
+    const int col0 = down(inside.left(), W), col1 = down(inside.right(), W), row0 = down(inside.top(), H), row1 = down(inside.bottom(), H);
+    QVector<QRect> parts;
+    QMap<QPair<int, int>, int> above;       // the runs of the row above: (first column, last column) -> where in parts
+    for (int row = row0; row <= row1; ++row) {
+        QMap<QPair<int, int>, int> here;
+        for (int col = col0; col <= col1; ++col) {
+            if (same(col, row)) continue;
+            const int first = col;
+            while (col < col1 && !same(col + 1, row)) ++col;
+            const QPair<int, int> run(first, col);
+            if (above.contains(run)) {
+                here[run] = above[run];
+                parts[here[run]].setBottom((row + 1) * H - 1);
+            } else {
+                here[run] = parts.size();
+                parts << QRect(first * W, row * H, (col - first + 1) * W, H);
+            }
+        }
+        above = here;
+    }
+    for (QRect &part : parts) part = part.translated(real->x(), real->y()) & area;
+    return parts;
+}
+
 int keep(KisPaintDeviceSP real)      // call it inside AtFrame
 {
     snapshots[++lastSnapshot] = new KisPaintDevice(*real);
@@ -551,7 +594,7 @@ CORE_API char *core_place(const char *text)
         if (!image->tryBarrierLock()) return {{"done", false}, {"busy", true}};          // the user is drawing
         struct Unlock { KisImageSP i; ~Unlock() { i->unlock(); } };
         QJsonArray areas, kept;
-        QList<QPair<KisNodeSP, QRect>> dirty;
+        QList<QPair<KisNodeSP, QVector<QRect>>> dirty;
         {
             Unlock unlock{image};
             bool again = false;
@@ -568,6 +611,7 @@ CORE_API char *core_place(const char *text)
                 AtFrame at(real, image, job.frame);
                 const QRect area = job.only.isEmpty() ? made->extent() | real->extent() : job.only;
                 kept << keep(real);
+                dirty << qMakePair(node, changedParts(made, real, area));      // before put, which makes them share memory
                 put(made, real, area, step);
                 if (job.wet) wet::remember(real, image, node->uuid(), job.paint, job.frame);
                 if (job.engine) {
@@ -575,11 +619,10 @@ CORE_API char *core_place(const char *text)
                     wet::remember(real, image, node->uuid(), job.live->paint, job.frame);
                 }
                 areas << toArray(area);
-                dirty << qMakePair(node, area);
             }
             image->undoAdapter()->addCommand(step);
         }
-        for (auto &d : dirty) d.first->setDirty(d.second);
+        for (auto &d : dirty) if (!d.second.isEmpty()) d.first->setDirty(d.second);
         for (int id : ids) stop(id);
         return {{"done", true}, {"areas", areas}, {"snapshots", kept}};
     });
@@ -604,22 +647,23 @@ CORE_API char *core_snapshot(const char *docId, const char *layerId, int frame, 
         if (what == "restore") need(snapshots.contains(id), "there is no such snapshot");
         else need(what == "keep", "the action must be keep, restore or drop");
         if (!image->tryBarrierLock()) return {{"done", false}, {"busy", true}};
-        QRect area;
+        QVector<QRect> parts;
         QJsonObject out{{"done", true}};
         {
             AtFrame at(real, image, frame);
             if (what == "keep") {
                 out["snapshot"] = keep(real);
             } else {
-                area = snapshots[id]->extent() | real->extent();
+                const QRect area = snapshots[id]->extent() | real->extent();
                 auto *step = new KUndo2Command(kundo2_noi18n("Agent undo"));
+                if (!area.isEmpty()) parts = changedParts(snapshots[id], real, area);
                 put(snapshots[id], real, area, step);
                 image->undoAdapter()->addCommand(step);
                 out["area"] = toArray(area);
             }
         }
         image->unlock();
-        if (!area.isEmpty()) node->setDirty(area);
+        if (!parts.isEmpty()) node->setDirty(parts);
         return out;
     });
 }
