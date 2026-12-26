@@ -16,6 +16,7 @@ from .errors import ToolError, nearest
 
 STATES = ("waiting", "painting", "ready")
 ANSWER_WITHIN = 45      # seconds; after this the agent is told the state instead of the result
+SLICE = 0.012           # seconds of work in one step, so that Krita's window never freezes
 REMEMBERED = 200        # finished requests that can be asked for again
 
 
@@ -139,7 +140,11 @@ class Jobs:
         return None
 
     def advance(self, request):
-        """Run a request until its next yield."""
+        """Run a request until it has to wait for Krita, or until this slice of time is over.
+
+        A yield of a state means that Krita must do something first. A bare yield only offers a pause, and
+        most of them are not needed: with one yield for each stroke, 480 strokes waited 480 times for the timer.
+        """
         if request.reply:                   # cancelled in the meantime
             return
         try:
@@ -150,7 +155,9 @@ class Jobs:
                 else:
                     self.end(request, {"ok": result})
                     return
-            state = next(request.work)
+            end = self.clock() + SLICE
+            while (state := next(request.work)) is None and self.clock() < end:
+                pass
             if state in STATES:
                 request.state = state
         except StopIteration as stop:
